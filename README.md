@@ -1,17 +1,18 @@
 # Clover
 
-**Every Leaf Has a Story.** A frontend-only prototype for a personal and shared life journal.
+**Every Leaf Has a Story.** A React frontend for a personal and shared life journal.
 
 ## Run it
 
 1. Install [Node.js LTS](https://nodejs.org/).
-2. In the project folder, run `npm install`.
-3. Run `npm run dev` and open the local address Vite prints (normally `http://localhost:5173`).
-4. For a production check, run `npm run build`.
+2. Copy `.env.example` to `.env.local` and add the Supabase project URL and public key. The app also accepts `VITE_SUPABASE_PUBLISHABLE_KEY` in place of `VITE_SUPABASE_ANON_KEY`.
+3. In the project folder, run `npm install`.
+4. Run `npm run dev` and open the local address Vite prints (normally `http://localhost:5173`).
+5. For a production check, run `npm run build`.
 
 ## What is included
 
-- Responsive onboarding, mock sign-in and personalised leaf colour setup.
+- Responsive onboarding, Supabase email/password sign-in and personalised leaf colour setup.
 - Dashboard with connected Clover member leaves and groups.
 - Editable local diary with filtering and private/shared labels.
 - Photo preview, microphone recording/playback (where browser permissions allow), and local draft saving.
@@ -21,7 +22,7 @@
 
 ## Important prototype boundaries
 
-There is no authentication, cloud storage, sharing, real invitation, database, AI interpretation or notification delivery. Browser localStorage is not secure and is not synchronised; clearing browser data may remove mock changes. See `SUPABASE-PLANNING.md` for the proposed future backend design.
+When the Supabase environment variables are present, authentication is handled by Supabase Auth. The journal, groups, photos, recordings and care data still use browser `localStorage` until the database schema, storage policies and RLS described in `SUPABASE-PLANNING.md` are implemented. Without the variables, the existing local demo sign-in remains available.
 
 ## Upload to GitHub (`minnlinn/clover-app`)
 

@@ -12,7 +12,7 @@ import { getMomentKind } from '../data/journal';
 import { groups } from '../data/mockData';
 import { leafColour, leafPalette } from '../data/leafColours';
 const Card=({children,className='',id})=><section className={'card '+className} id={id}>{children}</section>; const fmt=d=>new Date(d+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
-export function Welcome() {
+export function Welcome({ supabaseConfigured }) {
   const { state } = useLocation();
 
   return (
@@ -22,7 +22,7 @@ export function Welcome() {
           <CloverWordmark />
         </h1>
         <p className="tagline">Every Leaf Has a Story.</p>
-        <small>Clover is a demo. Your entries are saved in this browser.</small>
+        <small>{supabaseConfigured ? 'A gentle space for the moments that matter.' : 'Clover is a demo. Your entries are saved in this browser.'}</small>
         <nav className="welcome-actions" aria-label="Account">
           <Link className="welcome-login" to="/auth" state={state}>Log in</Link>
           <Link className="primary" to="/auth?mode=signup" state={state}>Sign up</Link>
@@ -32,16 +32,35 @@ export function Welcome() {
   );
 }
 
-export function Auth({ onEnter }) {
+export function Auth({ onAuthenticate, supabaseConfigured }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const signingUp = searchParams.get('mode') === 'signup';
   const returnPath = typeof state?.from === 'string' && /^\/(?![/\\])/.test(state.from) ? state.from : '/';
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
 
-  function enterClover(event) {
+  async function enterClover(event) {
     event.preventDefault();
-    onEnter();
+    setError('');
+    setStatus('');
+    setBusy(true);
+    try {
+      const result = await onAuthenticate({ email, password, signingUp });
+      if (result?.requiresConfirmation) {
+        setStatus('Check your email to confirm your account, then log in.');
+        return;
+      }
+    } catch (authError) {
+      setError(authError.message || 'We could not complete that request. Please try again.');
+      return;
+    } finally {
+      setBusy(false);
+    }
     navigate(signingUp ? '/setup' : returnPath, { replace: true });
   }
 
@@ -55,15 +74,17 @@ export function Auth({ onEnter }) {
           <h1>Our Space, Our Story</h1>
           <h2>{signingUp ? 'Sign up' : 'Log in'}</h2>
         </div>
-        <label>Email<input placeholder="you@example.com" type="email" /></label>
-        <label>Password<input placeholder="••••••••" type="password" /></label>
-        <button className="primary" type="submit">
-          {signingUp ? 'Create account (demo)' : 'Log in (demo)'}
+        <label>Email<input value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" type="email" required={supabaseConfigured} /></label>
+        <label>Password<input value={password} onChange={event => setPassword(event.target.value)} placeholder="••••••••" type="password" minLength={supabaseConfigured ? 6 : undefined} required={supabaseConfigured} /></label>
+        <button className="primary" type="submit" disabled={busy}>
+          {busy ? 'Please wait…' : signingUp ? (supabaseConfigured ? 'Create account' : 'Create account (demo)') : (supabaseConfigured ? 'Log in' : 'Log in (demo)')}
         </button>
         <Link className="text-btn auth-switch" state={state} to={signingUp ? '/auth' : '/auth?mode=signup'}>
           {signingUp ? 'Already have an account? Log in' : 'New here? Create an account'}
         </Link>
-        <p className="notice">You can try this demo without entering account details.</p>
+        {error && <p className="notice" role="alert">{error}</p>}
+        {status && <p className="notice" role="status">{status}</p>}
+        <p className="notice">{supabaseConfigured ? 'Your account is securely managed by Supabase.' : 'You can try this demo without entering account details.'}</p>
       </form>
     </main>
   );

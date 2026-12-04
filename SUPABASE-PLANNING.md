@@ -1,4 +1,6 @@
-# Future Supabase plan (not implemented)
+# Supabase data plan
+
+Supabase Auth is now wired into the React frontend. The data tables below remain a future step because they require migrations, RLS policies and consent decisions before the local prototype data can be moved to the cloud.
 
 ## Tables
 

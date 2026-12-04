@@ -5,6 +5,7 @@ import Shell from './components/Shell';
 import meadowWallpaper from './assets/clover-meadow.jpg';
 import { initialEntries, initialAppointments } from './data/mockData';
 import { loadCircle, saveCircle, uniquePeople } from './data/circle';
+import { supabase, supabaseConfigured } from './lib/supabase';
 import Calendar from './pages/Calendar';
 import CareCircle from './pages/CareCircle';
 import CareGames from './pages/CareGames';
@@ -19,13 +20,37 @@ export default function App() {
   const navigationType = useNavigationType();
   const previousPath = useRef(pathname);
   const [arrival, setArrival] = useState(0);
-  const [signedIn, setSignedIn] = useState(() => sessionStorage.getItem(demoSessionKey) === 'active');
+  const [signedIn, setSignedIn] = useState(() => !supabaseConfigured && sessionStorage.getItem(demoSessionKey) === 'active');
+  const [authReady, setAuthReady] = useState(() => !supabaseConfigured);
   const [entries, setEntries] = useState(() => JSON.parse(localStorage.getItem('clover-entries')) || initialEntries);
   const [appointments, setAppointments] = useState(() => JSON.parse(localStorage.getItem('clover-appts')) || initialAppointments);
   const [profile, setProfile] = useState(() => JSON.parse(localStorage.getItem('clover-profile')) || { name: 'Mia', color: '#f49ab5' });
   const [largeText, setLargeText] = useState(() => localStorage.getItem('clover-large-text') === 'true');
   const [circles, setCircles] = useState(loadCircle);
   const circleMembers = uniquePeople(circles.flatMap(circle => circle.members));
+
+  useEffect(() => {
+    if (!supabaseConfigured) return undefined;
+
+    let mounted = true;
+    supabase.auth.getSession().then(({ data: { session }, error }) => {
+      if (!mounted) return;
+      if (error) console.error('Could not restore the Supabase session.', error);
+      setSignedIn(Boolean(session));
+      setAuthReady(true);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setSignedIn(Boolean(session));
+      setAuthReady(true);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => localStorage.setItem('clover-entries', JSON.stringify(entries)), [entries]);
   useEffect(() => localStorage.setItem('clover-appts', JSON.stringify(appointments)), [appointments]);
@@ -52,7 +77,23 @@ export default function App() {
     setArrival(current => current + 1);
   }
 
-  function leaveDemo() {
+  async function authenticate({ email, password, signingUp }) {
+    if (!supabaseConfigured) {
+      enterDemo();
+      return { ok: true };
+    }
+
+    const response = signingUp
+      ? await supabase.auth.signUp({ email, password })
+      : await supabase.auth.signInWithPassword({ email, password });
+
+    if (response.error) throw response.error;
+    if (signingUp && !response.data.session) return { requiresConfirmation: true };
+    return { ok: true };
+  }
+
+  async function leaveDemo() {
+    if (supabaseConfigured) await supabase.auth.signOut();
     sessionStorage.removeItem(demoSessionKey);
     setSignedIn(false);
     navigate('/', { replace: true });
@@ -66,8 +107,10 @@ export default function App() {
   const pageData = { entries, setEntries, appointments, setAppointments, profile, setProfile };
   const theme = pathname.split('/')[1] || (signedIn ? 'home' : 'welcome');
   const landing = pathname === '/'
-    ? <Welcome />
+    ? <Welcome supabaseConfigured={supabaseConfigured} />
     : <Navigate to="/" replace state={{ from: pathname + search + hash }} />;
+
+  if (!authReady) return null;
 
   return (
     <div className="clover-site" data-theme={theme}>
@@ -77,7 +120,7 @@ export default function App() {
       <div className="clover-content">
       <Routes>
         <Route path="/welcome" element={<Navigate to="/" replace />} />
-        <Route path="/auth" element={signedIn ? <Navigate to="/" replace /> : <Auth onEnter={enterDemo} />} />
+        <Route path="/auth" element={signedIn ? <Navigate to="/" replace /> : <Auth onAuthenticate={authenticate} supabaseConfigured={supabaseConfigured} />} />
         <Route path="/setup" element={signedIn ? <ProfileSetup {...pageData} /> : <Navigate to="/" replace />} />
         <Route path="*" element={signedIn ? (
           <Shell onLogout={leaveDemo}>

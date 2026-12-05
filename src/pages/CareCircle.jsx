@@ -17,29 +17,30 @@ const sections = [
   { id: 'appointments', title: 'Appointments', Icon: CalendarDays, family: true },
 ];
 
-function CareReminders() {
-  const storageKey = `clover-sample-reminder.${localDateKey(new Date())}`;
-  const [done, setDone] = useState(() => localStorage.getItem(storageKey) === 'done');
-
-  function toggleReminder() {
-    if (done) localStorage.removeItem(storageKey);
-    else localStorage.setItem(storageKey, 'done');
-    setDone(!done);
+function CareReminders({ reminders, onSaveReminder, onToggleReminder }) {
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(localDateKey(new Date()));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function create(event) {
+    event.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    try { await onSaveReminder({ title, date, time: '' }); setTitle(''); }
+    catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
   }
-
+  async function toggle(reminder) {
+    try { await onToggleReminder(reminder); }
+    catch (error) { setMessage(error.message); }
+  }
   return (
     <section className="card care-detail">
       <h2>Reminders</h2>
-      <div className="care-detail-row">
-        <div>
-          <h3>Evening vitamins</h3>
-          <p>8:00 PM · Sample reminder</p>
-        </div>
-        <button type="button" className={done ? 'game-secondary' : 'primary'} onClick={toggleReminder}>
-          {done ? 'Undo completion' : 'Mark done'}
-        </button>
-      </div>
-      <p className="care-status" aria-live="polite">{done && 'Marked done today.'}</p>
+      {reminders.map(reminder => <div className="care-detail-row" key={reminder.id}><div><h3>{reminder.title}</h3><p>{reminder.date}{reminder.time && ` · ${reminder.time}`}</p></div><button type="button" className={reminder.done ? 'game-secondary' : 'primary'} onClick={() => toggle(reminder)}>{reminder.done ? 'Undo completion' : 'Mark done'}</button></div>)}
+      {!reminders.length && <p>No reminders yet.</p>}
+      <form className="form-card" onSubmit={create}><label>New reminder<input value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Evening vitamins" required /></label><label>Date<input type="date" value={date} onChange={event => setDate(event.target.value)} required /></label><button className="primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Add reminder'}</button></form>
+      {message && <p className="notice" role="alert">{message}</p>}
       <Link className="text-btn" to="/calendar">See appointment reminders</Link>
     </section>
   );
@@ -87,7 +88,7 @@ function CareAppointments({ appointments }) {
   );
 }
 
-export default function CareCircle({ entries, appointments, profile, circles = [], circleMembers = [], onSaveCircle }) {
+export default function CareCircle({ entries, appointments, profile, circles = [], circleMembers = [], reminders = [], checkIns = [], locationShares = [], onCreateCircle, onInviteMember, onCheckIn, onUpdateLocation, onSaveReminder, onToggleReminder }) {
   const [openSection, setOpenSection] = useState(null);
   const options = sections.filter(section => !section.family || profile.careView === 'family');
 
@@ -121,9 +122,9 @@ export default function CareCircle({ entries, appointments, profile, circles = [
         ))}
       </div>
       <div id="care-details" className="care-details" hidden={!openSection || openSection === 'circle'}>
-        {openSection === 'check-in' && <CareCheckIn profile={profile} circleMembers={circleMembers} />}
-        {openSection === 'reminders' && <CareReminders />}
-        {openSection === 'location' && <CareLocation circles={circles} profile={profile} />}
+        {openSection === 'check-in' && <CareCheckIn profile={profile} circleMembers={circleMembers} checkIns={checkIns} onCheckIn={onCheckIn} />}
+        {openSection === 'reminders' && <CareReminders reminders={reminders} onSaveReminder={onSaveReminder} onToggleReminder={onToggleReminder} />}
+        {openSection === 'location' && <CareLocation circles={circles} profile={profile} locationShares={locationShares} onUpdateLocation={onUpdateLocation} />}
         {openSection === 'moments' && <CareMoments entries={entries} />}
         {openSection === 'appointments' && <CareAppointments appointments={appointments} />}
       </div>
@@ -134,8 +135,8 @@ export default function CareCircle({ entries, appointments, profile, circles = [
         </button>
         <div id="circle-details" hidden={openSection !== 'circle'}>
           {openSection === 'circle' && (
-            <CircleManager circles={circles} onSave={onSaveCircle} profile={profile}
-              appointments={appointments} />
+            <CircleManager circles={circles} onCreate={onCreateCircle} onInvite={onInviteMember} profile={profile}
+              appointments={appointments} locationShares={locationShares} />
           )}
         </div>
       </section>

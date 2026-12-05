@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { personKey } from '../data/circle';
 import CircleUpdates from './CircleUpdates';
 
-export default function CircleManager({ circles, onSave, profile, appointments }) {
+export default function CircleManager({ circles, onCreate, onInvite, profile, appointments, locationShares }) {
   const [selectedId, setSelectedId] = useState(circles[0]?.id);
   const [creating, setCreating] = useState(circles.length === 0);
   const [name, setName] = useState('');
@@ -13,25 +12,12 @@ export default function CircleManager({ circles, onSave, profile, appointments }
     event.preventDefault();
     const title = name.trim();
     if (!title) return;
-    if (circles.some(circle => personKey(circle.name) === personKey(title))) {
-      setMessage('You already have a circle with that name.');
-      return;
-    }
-    const circle = { id: crypto.randomUUID(), name: title, members: [] };
-    try {
-      onSave([...circles, circle]);
-      setSelectedId(circle.id);
-      setCreating(false);
-      setName('');
-      setMessage('');
-    } catch {
-      setMessage('This browser could not save your circle.');
-    }
+    onCreate(title).then(() => { setCreating(false); setName(''); setMessage(''); }).catch(error => setMessage(error.message));
   }
 
   return (
     <div className="circle-updates">
-      <p className="circle-help">Circle updates are saved in this browser.</p>
+      <p className="circle-help">Circle updates are saved securely to your Clover.</p>
       {active && (
         <div className="circle-toolbar">
           <label>Circle
@@ -61,8 +47,7 @@ export default function CircleManager({ circles, onSave, profile, appointments }
       )}
       {active && !creating && (
         <CircleUpdates key={active.id} circleId={active.id} members={active.members} profile={profile}
-          appointments={appointments}
-          onSave={members => onSave(circles.map(circle => circle.id === active.id ? { ...circle, members } : circle))} />
+          appointments={appointments} locationShares={locationShares} onInvite={onInvite} />
       )}
     </div>
   );

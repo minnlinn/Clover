@@ -311,6 +311,10 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
   text-align: center;
 }
 
+.auth-confirmation-modal {
+  background: #FFF9F0;
+}
+
 .auth-confirmation-modal h2,
 .auth-result-card h1 {
   color: var(--beet-red);

@@ -80,6 +80,7 @@ async function hydrateEntries(rows) {
     const voice = entryMedia.find(item => item.media_type === 'voice');
     return {
       id: row.id,
+      ownerId: row.owner_id,
       title: row.title,
       caption: row.caption,
       date: row.entry_date,

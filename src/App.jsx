@@ -37,7 +37,7 @@ import Calendar from './pages/Calendar';
 import CareCircle from './pages/CareCircle';
 import CareGames from './pages/CareGames';
 import Highlights from './pages/Highlights';
-import { AIPreview, Auth, Capture, Diary, Groups, Home, ProfileSetup, Settings, Welcome } from './pages/Pages';
+import { AIPreview, Auth, Capture, Diary, Groups, Home, ProfileSetup, Settings, SharedDiary, Welcome } from './pages/Pages';
 
 const emptyProfile = { name: '', color: '#f49ab5', careView: 'simple', largeText: false, avatarPath: null };
 
@@ -352,6 +352,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Home {...pageData} />} />
                 <Route path="/diary" element={<Diary {...pageData} />} />
+                <Route path="/groups/:circleId/diary/:memberId" element={<SharedDiary {...pageData} />} />
                 <Route path="/highlights" element={<Highlights entries={entries} />} />
                 <Route path="/groups" element={<Groups {...pageData} />} />
                 <Route path="/capture" element={<Capture {...pageData} />} />

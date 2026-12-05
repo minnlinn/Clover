@@ -1,8 +1,9 @@
 -- Clover's first production schema.
 -- Run this migration in Supabase before deploying the database-backed frontend.
 
-create extension if not exists pgcrypto;
-create extension if not exists citext;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists citext with schema extensions;
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -26,7 +27,7 @@ create table if not exists public.profiles (
 );
 
 create table if not exists public.circles (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   name text not null check (char_length(trim(name)) between 1 and 80),
   subtitle text not null default '',
   created_by uuid not null references public.profiles(id) on delete cascade,
@@ -43,9 +44,9 @@ create table if not exists public.circle_members (
 );
 
 create table if not exists public.circle_invitations (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   circle_id uuid not null references public.circles(id) on delete cascade,
-  email citext not null,
+  email extensions.citext not null,
   token_hash text not null unique,
   invited_by uuid not null references public.profiles(id) on delete cascade,
   expires_at timestamptz not null default (now() + interval '7 days'),
@@ -54,7 +55,7 @@ create table if not exists public.circle_invitations (
 );
 
 create table if not exists public.diary_entries (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete cascade,
   circle_id uuid references public.circles(id) on delete set null,
   title text not null check (char_length(trim(title)) between 1 and 160),
@@ -68,7 +69,7 @@ create table if not exists public.diary_entries (
 );
 
 create table if not exists public.diary_media (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   entry_id uuid not null references public.diary_entries(id) on delete cascade,
   owner_id uuid not null references public.profiles(id) on delete cascade,
   storage_path text not null unique,
@@ -79,7 +80,7 @@ create table if not exists public.diary_media (
 );
 
 create table if not exists public.appointments (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete cascade,
   circle_id uuid references public.circles(id) on delete set null,
   title text not null check (char_length(trim(title)) between 1 and 160),
@@ -103,7 +104,7 @@ create table if not exists public.appointment_access (
 );
 
 create table if not exists public.reminders (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete cascade,
   circle_id uuid references public.circles(id) on delete set null,
   title text not null check (char_length(trim(title)) between 1 and 160),
@@ -115,7 +116,7 @@ create table if not exists public.reminders (
 );
 
 create table if not exists public.check_ins (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   profile_id uuid not null references public.profiles(id) on delete cascade,
   circle_id uuid references public.circles(id) on delete set null,
   checked_on date not null default current_date,
@@ -125,7 +126,7 @@ create table if not exists public.check_ins (
 );
 
 create table if not exists public.location_shares (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   circle_id uuid not null references public.circles(id) on delete cascade,
   profile_id uuid not null references public.profiles(id) on delete cascade,
   latitude double precision not null check (latitude between -90 and 90),
@@ -137,14 +138,14 @@ create table if not exists public.location_shares (
 );
 
 create table if not exists public.game_players (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete cascade,
   name text not null check (char_length(trim(name)) between 1 and 48),
   created_at timestamptz not null default now()
 );
 
 create table if not exists public.game_wins (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   owner_id uuid not null references public.profiles(id) on delete cascade,
   player_id uuid not null references public.game_players(id) on delete cascade,
   difficulty integer not null check (difficulty between 1 and 10),
@@ -154,7 +155,7 @@ create table if not exists public.game_wins (
 );
 
 create table if not exists public.notifications (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default extensions.gen_random_uuid(),
   profile_id uuid not null references public.profiles(id) on delete cascade,
   kind text not null,
   payload jsonb not null default '{}'::jsonb,
@@ -193,7 +194,7 @@ for each row execute function public.set_updated_at();
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
-security definer set search_path = public
+security definer set search_path = ''
 as $$
 begin
   insert into public.profiles (id, display_name)
@@ -214,7 +215,7 @@ create trigger on_auth_user_created
 create or replace function public.add_circle_owner()
 returns trigger
 language plpgsql
-security definer set search_path = public
+security definer set search_path = ''
 as $$
 begin
   insert into public.circle_members (circle_id, profile_id, role)
@@ -233,7 +234,7 @@ create or replace function public.is_circle_member(p_circle_id uuid)
 returns boolean
 language sql
 stable
-security definer set search_path = public
+security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.circle_members
@@ -245,7 +246,7 @@ create or replace function public.can_view_profile(p_profile_id uuid)
 returns boolean
 language sql
 stable
-security definer set search_path = public
+security definer set search_path = ''
 as $$
   select p_profile_id = auth.uid() or exists (
     select 1
@@ -259,7 +260,7 @@ create or replace function public.can_edit_appointment(p_appointment_id uuid)
 returns boolean
 language sql
 stable
-security definer set search_path = public
+security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.appointments a
@@ -274,22 +275,57 @@ as $$
   );
 $$;
 
+create or replace function public.has_appointment_access(p_appointment_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.appointment_access aa
+    where aa.appointment_id = p_appointment_id and aa.profile_id = auth.uid()
+  );
+$$;
+
+create or replace function public.is_appointment_owner(p_appointment_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.appointments a
+    where a.id = p_appointment_id and a.owner_id = auth.uid()
+  );
+$$;
+
 create or replace function public.appointment_owner_unchanged(p_appointment_id uuid, p_owner_id uuid)
 returns boolean
 language sql
 stable
-security definer set search_path = public
+security definer set search_path = ''
 as $$
   select exists (select 1 from public.appointments where id = p_appointment_id and owner_id = p_owner_id);
+$$;
+
+create or replace function public.appointment_creator_unchanged(p_appointment_id uuid, p_created_by uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = ''
+as $$
+  select exists (select 1 from public.appointments where id = p_appointment_id and created_by = p_created_by);
 $$;
 
 create or replace function public.create_circle_invitation(p_circle_id uuid, p_email text)
 returns table (token text, expires_at timestamptz)
 language plpgsql
-security definer set search_path = public
+security definer set search_path = ''
 as $$
 declare
-  raw_token text := encode(gen_random_bytes(24), 'hex');
+  raw_token text := encode(extensions.gen_random_bytes(24), 'hex');
   expiry timestamptz := now() + interval '7 days';
 begin
   if not public.is_circle_member(p_circle_id) then
@@ -300,7 +336,7 @@ begin
   end if;
 
   insert into public.circle_invitations (circle_id, email, token_hash, invited_by, expires_at)
-  values (p_circle_id, lower(trim(p_email)), encode(digest(raw_token, 'sha256'), 'hex'), auth.uid(), expiry);
+  values (p_circle_id, lower(trim(p_email)), encode(extensions.digest(raw_token, 'sha256'), 'hex'), auth.uid(), expiry);
 
   return query select raw_token, expiry;
 end;
@@ -309,7 +345,7 @@ $$;
 create or replace function public.accept_circle_invitation(p_token text)
 returns uuid
 language plpgsql
-security definer set search_path = public
+security definer set search_path = ''
 as $$
 declare
   invitation public.circle_invitations%rowtype;
@@ -317,10 +353,10 @@ declare
 begin
   select * into invitation
   from public.circle_invitations
-  where token_hash = encode(digest(trim(p_token), 'sha256'), 'hex')
+  where token_hash = encode(extensions.digest(trim(p_token), 'sha256'), 'hex')
     and accepted_at is null
     and expires_at > now()
-    and email = current_email
+    and email = current_email::extensions.citext
   for update;
 
   if not found then
@@ -336,8 +372,24 @@ begin
 end;
 $$;
 
+revoke execute on function public.create_circle_invitation(uuid, text) from public;
 grant execute on function public.create_circle_invitation(uuid, text) to authenticated;
+revoke execute on function public.accept_circle_invitation(text) from public;
 grant execute on function public.accept_circle_invitation(text) to authenticated;
+revoke execute on function public.is_circle_member(uuid) from public;
+grant execute on function public.is_circle_member(uuid) to authenticated;
+revoke execute on function public.can_view_profile(uuid) from public;
+grant execute on function public.can_view_profile(uuid) to authenticated;
+revoke execute on function public.can_edit_appointment(uuid) from public;
+grant execute on function public.can_edit_appointment(uuid) to authenticated;
+revoke execute on function public.has_appointment_access(uuid) from public;
+grant execute on function public.has_appointment_access(uuid) to authenticated;
+revoke execute on function public.is_appointment_owner(uuid) from public;
+grant execute on function public.is_appointment_owner(uuid) to authenticated;
+revoke execute on function public.appointment_owner_unchanged(uuid, uuid) from public;
+grant execute on function public.appointment_owner_unchanged(uuid, uuid) to authenticated;
+revoke execute on function public.appointment_creator_unchanged(uuid, uuid) from public;
+grant execute on function public.appointment_creator_unchanged(uuid, uuid) to authenticated;
 
 alter table public.profiles enable row level security;
 alter table public.circles enable row level security;
@@ -392,11 +444,8 @@ using (profile_id = auth.uid() or exists (
 ));
 
 drop policy if exists invitations_select on public.circle_invitations;
-create policy invitations_select on public.circle_invitations for select to authenticated
-using (invited_by = auth.uid() or lower(email) = lower(coalesce(auth.jwt() ->> 'email', '')));
 drop policy if exists invitations_insert on public.circle_invitations;
-create policy invitations_insert on public.circle_invitations for insert to authenticated
-with check (invited_by = auth.uid() and public.is_circle_member(circle_id));
+revoke all on table public.circle_invitations from anon, authenticated;
 
 drop policy if exists diary_entries_select on public.diary_entries;
 create policy diary_entries_select on public.diary_entries for select to authenticated
@@ -426,28 +475,30 @@ using (owner_id = auth.uid());
 
 drop policy if exists appointments_select on public.appointments;
 create policy appointments_select on public.appointments for select to authenticated
-using (owner_id = auth.uid() or (circle_id is not null and public.is_circle_member(circle_id)) or exists (
-  select 1 from public.appointment_access aa where aa.appointment_id = id and aa.profile_id = auth.uid()
-));
+using (owner_id = auth.uid() or (circle_id is not null and public.is_circle_member(circle_id)) or public.has_appointment_access(id));
 drop policy if exists appointments_insert on public.appointments;
 create policy appointments_insert on public.appointments for insert to authenticated
 with check (owner_id = auth.uid() and created_by = auth.uid() and (circle_id is null or public.is_circle_member(circle_id)));
 drop policy if exists appointments_update on public.appointments;
 create policy appointments_update on public.appointments for update to authenticated
-using (public.can_edit_appointment(id)) with check (public.appointment_owner_unchanged(id, owner_id) and (circle_id is null or public.is_circle_member(circle_id)));
+using (public.can_edit_appointment(id)) with check (
+  public.appointment_owner_unchanged(id, owner_id)
+  and public.appointment_creator_unchanged(id, created_by)
+  and (circle_id is null or public.is_circle_member(circle_id))
+);
 drop policy if exists appointments_delete on public.appointments;
 create policy appointments_delete on public.appointments for delete to authenticated
 using (public.can_edit_appointment(id));
 
 drop policy if exists appointment_access_select on public.appointment_access;
 create policy appointment_access_select on public.appointment_access for select to authenticated
-using (profile_id = auth.uid() or exists (select 1 from public.appointments a where a.id = appointment_id and a.owner_id = auth.uid()));
+using (profile_id = auth.uid() or public.is_appointment_owner(appointment_id));
 drop policy if exists appointment_access_insert on public.appointment_access;
 create policy appointment_access_insert on public.appointment_access for insert to authenticated
-with check (exists (select 1 from public.appointments a where a.id = appointment_id and a.owner_id = auth.uid()));
+with check (public.is_appointment_owner(appointment_id));
 drop policy if exists appointment_access_delete on public.appointment_access;
 create policy appointment_access_delete on public.appointment_access for delete to authenticated
-using (exists (select 1 from public.appointments a where a.id = appointment_id and a.owner_id = auth.uid()));
+using (public.is_appointment_owner(appointment_id));
 
 drop policy if exists reminders_select on public.reminders;
 create policy reminders_select on public.reminders for select to authenticated
@@ -470,14 +521,14 @@ create policy check_ins_insert on public.check_ins for insert to authenticated
 with check (profile_id = auth.uid() and (circle_id is null or public.is_circle_member(circle_id)));
 drop policy if exists check_ins_update on public.check_ins;
 create policy check_ins_update on public.check_ins for update to authenticated
-using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+using (profile_id = auth.uid()) with check (profile_id = auth.uid() and (circle_id is null or public.is_circle_member(circle_id)));
 drop policy if exists check_ins_delete on public.check_ins;
 create policy check_ins_delete on public.check_ins for delete to authenticated
 using (profile_id = auth.uid());
 
 drop policy if exists location_shares_select on public.location_shares;
 create policy location_shares_select on public.location_shares for select to authenticated
-using (profile_id = auth.uid() or public.is_circle_member(circle_id));
+using (profile_id = auth.uid() or (expires_at > now() and public.is_circle_member(circle_id)));
 drop policy if exists location_shares_insert on public.location_shares;
 create policy location_shares_insert on public.location_shares for insert to authenticated
 with check (profile_id = auth.uid() and public.is_circle_member(circle_id));
@@ -530,10 +581,10 @@ create policy clover_media_insert on storage.objects for insert to authenticated
 with check (bucket_id = 'clover-media' and name like auth.uid()::text || '/%');
 drop policy if exists clover_media_update on storage.objects;
 create policy clover_media_update on storage.objects for update to authenticated
-using (bucket_id = 'clover-media' and owner_id = auth.uid());
+using (bucket_id = 'clover-media' and owner_id = (select auth.uid()::text));
 drop policy if exists clover_media_delete on storage.objects;
 create policy clover_media_delete on storage.objects for delete to authenticated
-using (bucket_id = 'clover-media' and owner_id = auth.uid());
+using (bucket_id = 'clover-media' and owner_id = (select auth.uid()::text));
 
 drop policy if exists clover_avatars_select on storage.objects;
 create policy clover_avatars_select on storage.objects for select to authenticated
@@ -543,7 +594,7 @@ create policy clover_avatars_insert on storage.objects for insert to authenticat
 with check (bucket_id = 'clover-avatars' and name like auth.uid()::text || '/%');
 drop policy if exists clover_avatars_update on storage.objects;
 create policy clover_avatars_update on storage.objects for update to authenticated
-using (bucket_id = 'clover-avatars' and owner_id = auth.uid());
+using (bucket_id = 'clover-avatars' and owner_id = (select auth.uid()::text));
 drop policy if exists clover_avatars_delete on storage.objects;
 create policy clover_avatars_delete on storage.objects for delete to authenticated
-using (bucket_id = 'clover-avatars' and owner_id = auth.uid());
+using (bucket_id = 'clover-avatars' and owner_id = (select auth.uid()::text));

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Lock, MailCheck, Plus, Share2, Trash2, Users, Volume2,
+  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Lock, MailCheck, Plus, Share2, Trash2, Users, Volume2,
 } from 'lucide-react';
 import CloverWordmark from '../components/CloverWordmark';
 import InkDrawing from '../components/InkDrawing';
@@ -167,12 +167,13 @@ const quickActions = [
 export function Home({ entries, appointments, profile, circles }) {
   const navigate = useNavigate();
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const openSharedDiary = (circleId, member) => navigate(`/groups/${circleId}/diary/${member.id}`);
   return <div className="home-spread">
     <section className="greeting"><div className="greeting-copy"><p className="eyebrow">{today}</p><h1>Hello, {profile.name}</h1><p>What would you like to remember today?</p></div><div className="greeting-art"><InkDrawing name="stillLife" /></div></section>
     <div className="home-actions"><div className="quick-row">{quickActions.map(({ kind, label, to }) => <Link className={`quick-action quick-action--${kind}`} key={kind} to={to}><InkDrawing name={kind === 'write' ? 'text' : kind} /><span>{label}</span></Link>)}</div>
       <Link className="highlights-teaser" to="/highlights"><InkDrawing name="letter" /><span><strong>This week’s highlights</strong><small>See what your family shared.</small></span><ChevronRight size={20} aria-hidden="true" /></Link></div>
     <section className="home-clovers" aria-labelledby="home-clovers-title"><h2 id="home-clovers-title">Your Clovers</h2><div className="group-scroll">
-      {circles.map(circle => <Card key={circle.id} className="group-card"><LeafGroup members={circle.members} interactive /><h3>{circle.name}</h3><p>{circle.subtitle || `${circle.members.length} member${circle.members.length === 1 ? '' : 's'}`}</p><button className="text-btn" onClick={() => navigate('/groups')}>Open shared diary</button></Card>)}
+      {circles.map(circle => <Card key={circle.id} className="group-card"><LeafGroup members={circle.members} interactive onMemberSelect={member => openSharedDiary(circle.id, member)} /><h3>{circle.name}</h3><p>{circle.subtitle || `${circle.members.length} member${circle.members.length === 1 ? '' : 's'}`}</p><button className="text-btn" onClick={() => navigate('/groups')}>Open shared diary</button></Card>)}
       {!circles.length && <Card className="empty"><Users /><h3>Create your first Clover</h3><p>Invite the people who share your everyday.</p><button className="primary" onClick={() => navigate('/groups')}>Create a circle</button></Card>}
     </div></section>
     <section className="home-moments" aria-labelledby="home-moments-title"><div className="section-title"><h2 id="home-moments-title">Recent moments</h2><button onClick={() => navigate('/diary')}>View all</button></div><div className="moment-grid">
@@ -219,8 +220,46 @@ export function Diary({ entries, circles, onSaveEntry, onDeleteEntry }) {
   </>;
 }
 
+export function SharedDiary({ entries, circles }) {
+  const { circleId, memberId } = useParams();
+  const circle = circles.find(item => item.id === circleId);
+  const member = circle?.members.find(item => item.id === memberId);
+  const sharedEntries = entries
+    .filter(entry => entry.ownerId === memberId && entry.circleId === circleId && entry.visibility === 'shared')
+    .sort((a, b) => `${b.date}${b.id}`.localeCompare(`${a.date}${a.id}`));
+
+  if (!circle || !member) {
+    return <section className="shared-diary-page"><Card className="empty"><BookOpen /><h1>Shared diary unavailable</h1><p>This Clover member or circle is no longer available to you.</p><Link className="primary small" to="/groups">Back to Shared Clovers</Link></Card></section>;
+  }
+
+  return <section className="shared-diary-page">
+    <div className="page-head shared-diary-head">
+      <div>
+        <Link className="text-btn shared-diary-back" to="/groups"><ArrowLeft size={16} aria-hidden="true" /> Shared Clovers</Link>
+        <p className="eyebrow">SHARED WITH {circle.name.toUpperCase()}</p>
+        <h1>{member.name}'s shared diary</h1>
+        <p className="soft-copy">Moments {member.name} has chosen to share with this Clover.</p>
+      </div>
+      <div className="shared-diary-member"><MemberLeaf name={member.name} color={member.color} showInitial={false} /><span>{member.name}</span></div>
+    </div>
+    <div className="timeline">
+      {sharedEntries.length ? sharedEntries.map(entry => <Card className="diary-entry shared-diary-entry" key={entry.id}>
+        <InkDrawing name={getMomentKind(entry)} className="entry-illustration" />
+        <div className="entry-content">
+          <small>{fmt(entry.date)} · <Share2 size={12} /> Shared with {circle.name}</small>
+          <h2>{entry.title}</h2>
+          <p>{entry.caption}</p>
+          {entry.image && <img src={entry.image} alt={`${member.name}'s shared diary upload`} />}
+          {entry.audio && <audio controls preload="metadata" src={entry.audio} aria-label={`${member.name}'s shared voice recording`} />}
+        </div>
+      </Card>) : <Card className="empty"><BookOpen /><h2>No shared moments yet</h2><p>{member.name} hasn't shared any diary entries with {circle.name} yet.</p></Card>}
+    </div>
+  </section>;
+}
+
 export function Groups({ circles, onCreateCircle, onInviteMember, onJoinCircle }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -242,7 +281,7 @@ export function Groups({ circles, onCreateCircle, onInviteMember, onJoinCircle }
     {message && <p className="notice" role="status">{message}</p>}
     {active && <Card className="form-card"><h2>Invite someone to {active.name}</h2><form onSubmit={invite}><label>Email address<input value={email} onChange={event => setEmail(event.target.value)} type="email" placeholder="Their email address" required /></label><button className="primary" type="submit">Create invitation link</button></form><p className="soft-copy">The invited person can open the link after creating an account with this email address.</p></Card>}
     <p className="soft-copy">The leaves in every Clover tell you who shares its memories.</p>
-    <div className="spread-two shared-groups">{circles.map(circle => <Card key={circle.id} className="shared-card"><LeafGroup members={circle.members} interactive /><div><h2>{circle.name}</h2><p>{circle.members.map(member => member.name).join(' · ')}</p><button className="primary small" onClick={() => setSelectedId(circle.id)}>Open shared diary</button></div></Card>)}{!circles.length && <Card className="empty"><Users /><h3>No circles yet</h3><p>Create a Clover and invite the people you trust.</p></Card>}</div>
+    <div className="spread-two shared-groups">{circles.map(circle => <Card key={circle.id} className="shared-card"><LeafGroup members={circle.members} interactive onMemberSelect={member => navigate(`/groups/${circle.id}/diary/${member.id}`)} /><div><h2>{circle.name}</h2><p>{circle.members.map(member => member.name).join(' · ')}</p><button className="primary small" onClick={() => setSelectedId(circle.id)}>Open shared diary</button></div></Card>)}{!circles.length && <Card className="empty"><Users /><h3>No circles yet</h3><p>Create a Clover and invite the people you trust.</p></Card>}</div>
   </>;
 }
 

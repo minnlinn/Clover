@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import InkDrawing from '../components/InkDrawing';
 import { Crossword, MemoryMatch, Sudoku } from '../components/CarePuzzles';
 import { localDateKey } from '../data/dates';
-import { gameLevels, gameStoragePrefix, getGameStandings, loadGameProgress, makeGameId, storeGameRecord } from '../data/gameProgress';
+import { gameLevels, getGameStandings, makeGameId } from '../data/gameProgress';
 
 const games = [
   { id: 'sudoku', label: 'Sudoku', Board: Sudoku },
@@ -12,8 +12,8 @@ const games = [
   { id: 'memory', label: 'Memory match', Board: MemoryMatch },
 ];
 
-export default function CareGames({ profile }) {
-  const [progress, setProgress] = useState(loadGameProgress);
+export default function CareGames({ profile, gameProgress = { players: [], wins: [] }, onAddPlayer, onCompleteGame }) {
+  const progress = gameProgress;
   const [playerId, setPlayerId] = useState('self');
   const [selectedLevel, setDifficulty] = useState('1');
   const [game, setGame] = useState(games[0]);
@@ -21,7 +21,7 @@ export default function CareGames({ profile }) {
   const [showPlayerForm, setShowPlayerForm] = useState(false);
   const [playerName, setPlayerName] = useState('');
   const [playerError, setPlayerError] = useState('');
-  const [temporaryProgress, setTemporaryProgress] = useState(false);
+  const [gameError, setGameError] = useState('');
 
   const players = [{ id: 'self', name: profile.name.trim() || 'Me' }, ...progress.players];
   const player = players.find(person => person.id === playerId) ?? players[0];
@@ -29,16 +29,6 @@ export default function CareGames({ profile }) {
   const completed = progress.wins.some(win => win.id === round.id);
   const { Board } = game;
   const difficulty = Object.hasOwn(gameLevels, selectedLevel) ? selectedLevel : '1';
-
-  useEffect(() => {
-    function refresh(event) {
-      if (event.key === null || event.key.startsWith(gameStoragePrefix)) {
-        setProgress(loadGameProgress());
-      }
-    }
-    window.addEventListener('storage', refresh);
-    return () => window.removeEventListener('storage', refresh);
-  }, []);
 
   function newRound(index) {
     setRound({ id: makeGameId(), index });
@@ -50,7 +40,7 @@ export default function CareGames({ profile }) {
     newRound(0);
   }
 
-  function addPlayer(event) {
+  async function addPlayer(event) {
     event.preventDefault();
     const name = playerName.trim();
     if (!name) {
@@ -62,25 +52,22 @@ export default function CareGames({ profile }) {
       return;
     }
 
-    const added = { id: makeGameId(), name };
-    if (!storeGameRecord('player', added)) setTemporaryProgress(true);
-    setProgress(current => ({ ...current, players: [...current.players, added] }));
-    setPlayerId(added.id);
-    setPlayerName('');
-    setPlayerError('');
-    setShowPlayerForm(false);
-    newRound(0);
+    try {
+      const added = await onAddPlayer(name);
+      setPlayerId(added.id);
+      setPlayerName('');
+      setPlayerError('');
+      setShowPlayerForm(false);
+      newRound(0);
+    } catch (error) { setPlayerError(error.message); }
   }
 
-  function completeRound() {
+  async function completeRound() {
     if (completed) return;
 
     const win = { id: round.id, playerId: player.id, difficulty, day: localDateKey(new Date()) };
-    if (!storeGameRecord('win', win)) setTemporaryProgress(true);
-    setProgress(current => {
-      if (current.wins.some(item => item.id === win.id)) return current;
-      return { ...current, wins: [...current.wins, win] };
-    });
+    try { await onCompleteGame(win, gameLevels[difficulty].points); setGameError(''); }
+    catch (error) { setGameError(error.message); }
   }
 
   return (
@@ -136,7 +123,7 @@ export default function CareGames({ profile }) {
             {playerError && <p role="alert">{playerError}</p>}
           </form>
         )}
-        {temporaryProgress && <p role="status">This browser could only save progress for this visit.</p>}
+        {gameError && <p role="alert">{gameError}</p>}
       </section>
 
       <div className="spread-two games-spread">

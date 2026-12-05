@@ -2,15 +2,8 @@ import { useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { resizePhoto } from '../data/photo';
 
-const photoKey = 'clover-profile-photo';
-
-function readPhoto() {
-  try { return localStorage.getItem(photoKey); }
-  catch { return null; }
-}
-
-export default function ProfilePhoto() {
-  const [photo, setPhoto] = useState(readPhoto);
+export default function ProfilePhoto({ photoUrl, onUpload, onRemove }) {
+  const [photo, setPhoto] = useState(photoUrl || null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -21,37 +14,34 @@ export default function ProfilePhoto() {
     setBusy(true);
     setMessage('');
     try {
-      const next = await resizePhoto(file, 384);
-      localStorage.setItem(photoKey, next);
-      setPhoto(next);
-      setMessage('Profile photo saved on this device.');
-    } catch {
-      setMessage('Could not save this photo. Try a smaller JPEG or PNG.');
+      const dataUrl = await resizePhoto(file, 384);
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
+      await onUpload(blob);
+      setPhoto(dataUrl);
+      setMessage('Profile photo saved securely.');
+    } catch (error) {
+      setMessage(error.message || 'Could not save this photo. Try a smaller JPEG or PNG.');
     } finally {
       setBusy(false);
     }
   }
 
-  function remove() {
+  async function remove() {
+    setBusy(true);
     try {
-      localStorage.removeItem(photoKey);
+      await onRemove();
       setPhoto(null);
       setMessage('Profile photo removed.');
-    } catch {
-      setMessage('Could not remove the profile photo.');
+    } catch (error) {
+      setMessage(error.message || 'Could not remove the profile photo.');
+    } finally {
+      setBusy(false);
     }
   }
 
-  return (
-    <div className="profile-photo">
-      <div className="profile-photo-preview">
-        {photo ? <img src={photo} alt="Your profile photo" /> : <UserRound aria-hidden="true" />}
-      </div>
-      <div>
-        <label>Profile photo<input type="file" accept="image/*" onChange={upload} disabled={busy} /></label>
-        {photo && <button className="text-btn" type="button" disabled={busy} onClick={remove}>Remove photo</button>}
-        <p role="status">{busy ? 'Saving photo…' : message}</p>
-      </div>
-    </div>
-  );
+  return <div className="profile-photo">
+    <div className="profile-photo-preview">{photo ? <img src={photo} alt="Your profile photo" /> : <UserRound aria-hidden="true" />}</div>
+    <div><label>Profile photo<input type="file" accept="image/*" onChange={upload} disabled={busy} /></label>{photo && <button className="text-btn" type="button" disabled={busy} onClick={remove}>Remove photo</button>}<p role="status">{busy ? 'Saving photo…' : message}</p></div>
+  </div>;
 }

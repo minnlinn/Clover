@@ -49,9 +49,15 @@ export default function App() {
   const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
+  const authMode = new URLSearchParams(search).get('mode');
+  const callbackParams = new URLSearchParams(hash.replace(/^#/, ''));
+  const isVerificationCallback = pathname === '/auth'
+    && authMode !== 'update-password'
+    && (callbackParams.get('type') === 'signup' || callbackParams.has('access_token') || callbackParams.has('error') || callbackParams.has('error_code') || callbackParams.has('error_description'));
   const previousPath = useRef(pathname);
   const [arrival, setArrival] = useState(0);
   const [session, setSession] = useState(null);
+  const [authCallback, setAuthCallback] = useState(null);
   const [authReady, setAuthReady] = useState(!supabaseConfigured);
   const [dataReady, setDataReady] = useState(!supabaseConfigured);
   const [dataError, setDataError] = useState('');
@@ -71,16 +77,29 @@ export default function App() {
     if (!supabaseConfigured) return undefined;
 
     let mounted = true;
+    const callbackHash = isVerificationCallback;
+    const callbackDetails = new URLSearchParams(hash.replace(/^#/, ''));
     supabase.auth.getSession().then(({ data: { session: nextSession }, error }) => {
       if (!mounted) return;
       if (error) setDataError(error.message);
       setSession(nextSession);
+      if (callbackHash) {
+        const callbackError = callbackDetails.get('error') || callbackDetails.get('error_code');
+        setAuthCallback({
+          status: !error && !callbackError && nextSession ? 'verified' : 'error',
+          message: callbackError === 'otp_expired'
+            ? 'This verification link has expired or has already been used. Please request a new verification email.'
+            : 'We could not verify your email. This link may be invalid or expired. Please request a new verification email.',
+        });
+        window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+      }
       setAuthReady(true);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);
+      if (callbackHash && event === 'SIGNED_IN' && nextSession) setAuthCallback({ status: 'verified' });
       setAuthReady(true);
     });
 
@@ -88,7 +107,11 @@ export default function App() {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [hash, isVerificationCallback]);
+
+  useEffect(() => {
+    if (!isVerificationCallback) setAuthCallback(null);
+  }, [isVerificationCallback]);
 
   useEffect(() => {
     if (!authReady || !user) {
@@ -307,7 +330,7 @@ export default function App() {
     largeText, setLargeText: updateLargeText,
   };
   const theme = pathname.split('/')[1] || (signedIn ? 'home' : 'welcome');
-  const authMode = new URLSearchParams(search).get('mode');
+  const showAuthCallback = isVerificationCallback || authCallback;
   const landing = pathname === '/'
     ? <Welcome supabaseConfigured={supabaseConfigured} />
     : <Navigate to="/" replace state={{ from: pathname + search + hash }} />;
@@ -322,7 +345,7 @@ export default function App() {
         {dataError && signedIn && <p className="card notice" role="alert">{dataError}</p>}
         <Routes>
           <Route path="/welcome" element={<Navigate to="/" replace />} />
-          <Route path="/auth" element={signedIn && authMode !== 'update-password' ? <Navigate to="/" replace /> : <Auth onAuthenticate={authenticate} onResetPassword={resetPassword} onUpdatePassword={updatePassword} supabaseConfigured={supabaseConfigured} />} />
+          <Route path="/auth" element={signedIn && !showAuthCallback && authMode !== 'update-password' ? <Navigate to="/" replace /> : <Auth authCallback={authCallback} onAuthenticate={authenticate} onResetPassword={resetPassword} onUpdatePassword={updatePassword} supabaseConfigured={supabaseConfigured} />} />
           <Route path="/setup" element={signedIn ? <ProfileSetup {...pageData} /> : <Navigate to="/" replace />} />
           <Route path="*" element={signedIn ? (
             <Shell onLogout={leaveClover}>

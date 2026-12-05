@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, Check, ChevronRight, Clock, Edit3, Lock, Plus, Share2, Trash2, Users, Volume2,
+  BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Lock, MailCheck, Plus, Share2, Trash2, Users, Volume2,
 } from 'lucide-react';
 import CloverWordmark from '../components/CloverWordmark';
 import InkDrawing from '../components/InkDrawing';
@@ -31,7 +31,7 @@ export function Welcome({ supabaseConfigured }) {
   );
 }
 
-export function Auth({ onAuthenticate, onResetPassword, onUpdatePassword, supabaseConfigured }) {
+export function Auth({ authCallback, onAuthenticate, onResetPassword, onUpdatePassword, supabaseConfigured }) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
@@ -46,6 +46,7 @@ export function Auth({ onAuthenticate, onResetPassword, onUpdatePassword, supaba
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [signupConfirmationEmail, setSignupConfirmationEmail] = useState('');
 
   async function submit(event) {
     event.preventDefault();
@@ -70,7 +71,7 @@ export function Auth({ onAuthenticate, onResetPassword, onUpdatePassword, supaba
       } else {
         const result = await onAuthenticate({ email, password, signingUp });
         if (result?.requiresConfirmation) {
-          setStatus('Check your email to verify your account, then log in.');
+          setSignupConfirmationEmail(email);
           return;
         }
         navigate(signingUp ? '/setup' : returnPath, { replace: true });
@@ -80,6 +81,24 @@ export function Auth({ onAuthenticate, onResetPassword, onUpdatePassword, supaba
     } finally {
       setBusy(false);
     }
+  }
+
+  if (authCallback?.status === 'verified' || authCallback?.status === 'error') {
+    const verified = authCallback.status === 'verified';
+    return <main className="auth-page auth-entry route-stage">
+      <Link className="brand" aria-label="Clover home" to="/" state={state}><CloverWordmark /></Link>
+      <section className="card auth-result-card" role={verified ? 'status' : 'alert'}>
+        <div className={`auth-result-icon ${verified ? 'success' : 'error'}`} aria-hidden="true">
+          {verified ? <CheckCircle2 size={34} /> : <CircleAlert size={34} />}
+        </div>
+        <p className="eyebrow">CLOVER ACCOUNT</p>
+        <h1>{verified ? 'Email Verified Successfully!' : 'Email Verification Unsuccessful'}</h1>
+        <p>{verified ? 'Your email address is confirmed and your Clover account is ready.' : authCallback.message}</p>
+        {verified
+          ? <button className="primary" type="button" onClick={() => navigate('/', { replace: true })}>Continue to Clover</button>
+          : <button className="primary" type="button" onClick={() => navigate('/auth', { replace: true })}>Return to Log in</button>}
+      </section>
+    </main>;
   }
 
   const heading = updating ? 'Set a new password' : resetting ? 'Reset your password' : signingUp ? 'Sign up' : 'Log in';
@@ -105,6 +124,16 @@ export function Auth({ onAuthenticate, onResetPassword, onUpdatePassword, supaba
         {status && <p className="notice" role="status">{status}</p>}
         {!supabaseConfigured && <p className="notice">Authentication is unavailable until the Supabase environment variables are configured.</p>}
       </form>
+      {signupConfirmationEmail && <div className="auth-modal-backdrop" role="presentation">
+        <section className="auth-confirmation-modal" role="dialog" aria-modal="true" aria-labelledby="email-confirmation-title">
+          <div className="auth-success-icon" aria-hidden="true"><MailCheck size={36} /></div>
+          <p className="eyebrow">A LITTLE CLOVER NOTE</p>
+          <h2 id="email-confirmation-title">Check Your Email!</h2>
+          <p>We've sent a verification link to your email address. Please check your inbox and click the link to activate your Clover account.</p>
+          <p className="auth-confirmation-email">{signupConfirmationEmail}</p>
+          <button className="primary" type="button" onClick={() => { setSignupConfirmationEmail(''); navigate('/auth', { replace: true }); }}>OK</button>
+        </section>
+      </div>}
     </main>
   );
 }

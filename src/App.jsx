@@ -198,6 +198,12 @@ export default function App() {
     });
   }
 
+  async function saveProfileName(name) {
+    const saved = await saveProfile(user.id, { ...profile, name });
+    setProfileState(current => ({ ...current, ...saved }));
+    return saved;
+  }
+
   function updateLargeText(next) {
     setLargeTextState(current => {
       const resolved = typeof next === 'function' ? next(current) : next;
@@ -327,7 +333,7 @@ export default function App() {
     onSaveReminder: persistReminder, onToggleReminder: completeReminder, onCheckIn: updateCheckIn,
     onUpdateLocation: updateLocation, onAddPlayer: addPlayer, onCompleteGame: completeGame,
     onAvatarUpload: handleAvatarUpload, onAvatarRemove: handleAvatarRemove,
-    largeText, setLargeText: updateLargeText,
+    largeText, setLargeText: updateLargeText, onSaveName: saveProfileName,
   };
   const theme = pathname.split('/')[1] || (signedIn ? 'home' : 'welcome');
   const showAuthCallback = isVerificationCallback || authCallback;

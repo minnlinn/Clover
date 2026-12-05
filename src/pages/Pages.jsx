@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Lock, MailCheck, Plus, Share2, Trash2, Users, Volume2,
+  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Lock, MailCheck, Pencil, Plus, Share2, Trash2, Users, Volume2,
 } from 'lucide-react';
 import CloverWordmark from '../components/CloverWordmark';
 import InkDrawing from '../components/InkDrawing';
@@ -332,6 +332,46 @@ export function AIPreview({ onSaveEntry, onSaveAppointment }) {
 
 function Suggestion({ drawing, title, text, accepted, onAccept, onReject }) { return <Card className="suggestion"><InkDrawing name={drawing} /><div><small>DEMONSTRATION SUGGESTION</small><h3>{title}</h3><p>{text}</p>{accepted === true ? <p className="accepted"><Check /> Added to your Clover</p> : accepted === 'rejected' ? <p>Dismissed</p> : <div className="form-actions"><button onClick={onReject}>Reject</button><button className="primary small" onClick={onAccept}>Accept</button></div>}</div></Card>; }
 
-export function Settings({ profile, setProfile, largeText, setLargeText, onAvatarUpload, onAvatarRemove }) {
-  return <><div className="page-head"><div><p className="eyebrow">YOUR CLOVER</p><h1>Settings</h1></div></div><div className="spread-two settings-spread"><Card><h2>Profile</h2><ProfilePhoto photoUrl={profile.avatarUrl} onUpload={onAvatarUpload} onRemove={() => onAvatarRemove()} /><label>Name<input value={profile.name} onChange={event => setProfile({ ...profile, name: event.target.value })} /></label><p>Leaf colour</p><LeafColourPicker colour={profile.color} onSelect={color => setProfile({ ...profile, color })} /></Card><Card><h2>Privacy</h2><div className="setting-row"><div><b>Default diary visibility</b><p>New entries are private by default.</p></div><Lock /></div><div className="setting-row"><div><b>Shared group access</b><p>Invitees only see the circles and moments shared with them.</p></div><Users /></div></Card><Card id="care-preferences"><h2>Care preferences</h2><label>Care Circle view<select value={profile.careView === 'family' ? 'family' : 'simple'} onChange={event => setProfile({ ...profile, careView: event.target.value })}><option value="simple">Simple view</option><option value="family">Family view</option></select></label><p>Family view adds shared moments and appointments to Care Circle.</p></Card><Card id="accessibility"><h2>Accessibility</h2><div className="setting-row"><div><b>Larger reading text</b><p>Increase text size across Clover.</p></div><button type="button" className={largeText ? 'toggle on' : 'toggle'} aria-label="Larger reading text" aria-pressed={largeText} onClick={() => setLargeText(current => !current)}><i /></button></div></Card><Card><h2>Account</h2><p className="notice">Your account and Clover data are protected by Supabase authentication and database policies.</p></Card></div></>;
+export function Settings({ profile, setProfile, largeText, setLargeText, onAvatarUpload, onAvatarRemove, onSaveName }) {
+  const nameInput = useRef(null);
+  const [nameDraft, setNameDraft] = useState(profile.name);
+  const [nameState, setNameState] = useState('idle');
+  const [nameError, setNameError] = useState('');
+
+  useEffect(() => {
+    if (nameState === 'idle' || nameState === 'saved') setNameDraft(profile.name);
+  }, [profile.name, nameState]);
+
+  useEffect(() => {
+    if (nameState !== 'saved') return undefined;
+    const timer = window.setTimeout(() => setNameState('idle'), 2000);
+    return () => window.clearTimeout(timer);
+  }, [nameState]);
+
+  function beginNameEdit() {
+    setNameDraft(profile.name);
+    setNameError('');
+    setNameState('editing');
+    window.requestAnimationFrame(() => nameInput.current?.focus());
+  }
+
+  async function saveName() {
+    const nextName = nameDraft.trim();
+    if (!nextName) {
+      setNameError('Please enter a name before saving.');
+      return;
+    }
+    setNameError('');
+    setNameState('saving');
+    try {
+      await onSaveName(nextName);
+      setNameDraft(nextName);
+      setNameState('saved');
+    } catch (error) {
+      setNameState('editing');
+      setNameError(error.message || 'Could not save your name. Please try again.');
+    }
+  }
+
+  return <><div className="page-head"><div><p className="eyebrow">YOUR CLOVER</p><h1>Settings</h1></div></div><div className="spread-two settings-spread"><Card><h2>Profile</h2><ProfilePhoto photoUrl={profile.avatarUrl} onUpload={onAvatarUpload} onRemove={() => onAvatarRemove()} /><label>Name<div className="profile-name-control"><input ref={nameInput} value={nameDraft} readOnly={nameState !== 'editing'} onChange={event => setNameDraft(event.target.value)} aria-describedby={nameError ? 'profile-name-error' : undefined} /><div className="profile-name-action">{nameState === 'idle' && <button type="button" className="profile-name-edit" aria-label="Edit profile name" onClick={beginNameEdit}><Pencil size={16} aria-hidden="true" /></button>}{(nameState === 'editing' || nameState === 'saving') && <button type="button" className="profile-name-save" disabled={nameState === 'saving'} onClick={saveName}>{nameState === 'saving' ? 'Saving…' : 'Save'}</button>}{nameState === 'saved' && <span className="profile-name-saved" role="status"><Check size={16} aria-hidden="true" /> Saved!</span>}</div></div></label>{nameError && <p className="profile-name-error" id="profile-name-error" role="alert">{nameError}</p>}<p>Leaf colour</p><LeafColourPicker colour={profile.color} onSelect={color => setProfile({ ...profile, color })} /></Card><Card><h2>Privacy</h2><div className="setting-row"><div><b>Default diary visibility</b><p>New entries are private by default.</p></div><Lock /></div><div className="setting-row"><div><b>Shared group access</b><p>Invitees only see the circles and moments shared with them.</p></div><Users /></div></Card><Card id="care-preferences"><h2>Care preferences</h2><label>Care Circle view<select value={profile.careView === 'family' ? 'family' : 'simple'} onChange={event => setProfile({ ...profile, careView: event.target.value })}><option value="simple">Simple view</option><option value="family">Family view</option></select></label><p>Family view adds shared moments and appointments to Care Circle.</p></Card><Card id="accessibility"><h2>Accessibility</h2><div className="setting-row"><div><b>Larger reading text</b><p>Increase text size across Clover.</p></div><button type="button" className={largeText ? 'toggle on' : 'toggle'} aria-label="Larger reading text" aria-pressed={largeText} onClick={() => setLargeText(current => !current)}><i /></button></div></Card><Card><h2>Account</h2><p className="notice">Your account and Clover data are protected by Supabase authentication and database policies.</p></Card></div></>;
 }

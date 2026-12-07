@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Lock, MailCheck, Pencil, Plus, Share2, Trash2, Users, Volume2,
+  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Heart, Lock, MailCheck, Pencil, Plus, Share2, Trash2, Users, Volume2,
 } from 'lucide-react';
 import CloverWordmark from '../components/CloverWordmark';
 import InkDrawing from '../components/InkDrawing';
@@ -265,6 +265,10 @@ export function Groups({ circles, onCreateCircle, onInviteMember, onJoinCircle }
   const [email, setEmail] = useState('');
   const [selectedId, setSelectedId] = useState(circles[0]?.id || '');
   const [message, setMessage] = useState('');
+  const [inviteError, setInviteError] = useState('');
+  const [invitation, setInvitation] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
   const active = circles.find(circle => circle.id === selectedId) || circles[0];
 
   useEffect(() => {
@@ -274,14 +278,49 @@ export function Groups({ circles, onCreateCircle, onInviteMember, onJoinCircle }
   }, [params, onJoinCircle, setParams]);
 
   async function create(event) { event.preventDefault(); if (!name.trim()) return; try { await onCreateCircle(name); setName(''); setCreating(false); setMessage('Clover created. Invite someone to join it.'); } catch (error) { setMessage(error.message); } }
-  async function invite(event) { event.preventDefault(); if (!active || !email.trim()) return; const result = await onInviteMember(active.id, email); if (result) { setMessage(`Invitation link created: ${result.url}`); setEmail(''); } }
+  async function invite(event) {
+    event.preventDefault();
+    if (!active || !email.trim()) return;
+    setInviteError('');
+    setMessage('');
+    try {
+      const result = await onInviteMember(active.id, email);
+      if (!result?.url) throw new Error('The invitation was created but no link was returned. Please try again.');
+      setEmail('');
+      setCopied(false);
+      setCopyError('');
+      setInvitation(result);
+    } catch (error) {
+      setInviteError(error.message || 'Could not create this invitation. Please try again.');
+    }
+  }
+
+  async function copyInvitationLink() {
+    setCopyError('');
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+      await navigator.clipboard.writeText(invitation.url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setCopyError('We could not copy the link. Please select it and copy it manually.');
+    }
+  }
+
+  function closeInvitation() {
+    setInvitation(null);
+    setCopied(false);
+    setCopyError('');
+  }
 
   return <><div className="page-head"><div><p className="eyebrow">TOGETHER</p><h1>Shared Clovers</h1></div><button className="icon-btn" onClick={() => setCreating(!creating)}><Plus /></button></div>
     {creating && <form className="card form-card" onSubmit={create}><h2>Create a Clover</h2><label>Circle name<input value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Sunday brunch club" required /></label><button className="primary" type="submit" disabled={!name.trim()}>Create circle</button></form>}
     {message && <p className="notice" role="status">{message}</p>}
+    {inviteError && <p className="notice" role="alert">{inviteError}</p>}
     {active && <Card className="form-card"><h2>Invite someone to {active.name}</h2><form onSubmit={invite}><label>Email address<input value={email} onChange={event => setEmail(event.target.value)} type="email" placeholder="Their email address" required /></label><button className="primary" type="submit">Create invitation link</button></form><p className="soft-copy">The invited person can open the link after creating an account with this email address.</p></Card>}
     <p className="soft-copy">The leaves in every Clover tell you who shares its memories.</p>
     <div className="spread-two shared-groups">{circles.map(circle => <Card key={circle.id} className="shared-card"><LeafGroup members={circle.members} interactive onMemberSelect={member => navigate(`/groups/${circle.id}/diary/${member.id}`)} /><div><h2>{circle.name}</h2><p>{circle.members.map(member => member.name).join(' · ')}</p><button className="primary small" onClick={() => setSelectedId(circle.id)}>Open shared diary</button></div></Card>)}{!circles.length && <Card className="empty"><Users /><h3>No circles yet</h3><p>Create a Clover and invite the people you trust.</p></Card>}</div>
+    {invitation && <div className="auth-modal-backdrop" role="presentation"><section className="auth-confirmation-modal invitation-modal" role="dialog" aria-modal="true" aria-labelledby="invitation-created-title"><div className="auth-success-icon" aria-hidden="true"><Heart size={34} /></div><p className="eyebrow">A LITTLE CLOVER NOTE</p><h2 id="invitation-created-title">Invitation Link Created!</h2><p>Your Clover invitation is ready! Share this link with someone you'd like to invite to your circle.</p><input className="invitation-link-field" aria-label="Clover invitation link" value={invitation.url} readOnly />{copyError && <p className="invitation-copy-error" role="alert">{copyError}</p>}<button className="primary invitation-copy-button" type="button" onClick={copyInvitationLink}>{copied ? <><Check size={17} aria-hidden="true" /> Copied!</> : 'Copy Link'}</button><button className="text-btn invitation-done-button" type="button" onClick={closeInvitation}>Done</button></section></div>}
   </>;
 }
 

@@ -242,6 +242,7 @@ export async function inviteToCircle(circleId, email) {
   const invitation = Array.isArray(data) ? data[0] : data;
   return {
     token: invitation.token,
+    code: invitation.code,
     expiresAt: invitation.expires_at,
     url: `${PRODUCTION_URL}/groups?invite=${encodeURIComponent(invitation.token)}`,
   };
@@ -249,6 +250,96 @@ export async function inviteToCircle(circleId, email) {
 
 export async function acceptInvitation(token) {
   return check(await client().rpc('accept_circle_invitation', { p_token: token }), 'Could not accept this invitation.');
+}
+
+export async function acceptInvitationCode(code) {
+  const circleId = check(await client().rpc('accept_circle_invitation_code', { p_code: code.trim() }), 'Could not accept this invitation code.');
+  if (!circleId) throw new Error('This invitation code is invalid, expired, locked, or belongs to another email address.');
+  return circleId;
+}
+
+export async function respondToInvitation(invitationId, accept) {
+  return check(await client().rpc('respond_to_circle_invitation', { p_invitation_id: invitationId, p_accept: accept }), 'Could not respond to this invitation.');
+}
+
+function mapNotification(row) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    payload: row.payload || {},
+    readAt: row.read_at,
+    createdAt: row.created_at,
+  };
+}
+
+export async function loadNotifications() {
+  const rows = check(await client().from('notifications').select('*').order('created_at', { ascending: false }).limit(100), 'Could not load notifications.');
+  return rows.map(mapNotification);
+}
+
+export async function markNotificationRead(notificationId) {
+  check(await client().from('notifications').update({ read_at: new Date().toISOString() }).eq('id', notificationId), 'Could not update this notification.');
+}
+
+export async function dismissNotification(notificationId) {
+  check(await client().from('notifications').delete().eq('id', notificationId), 'Could not dismiss this notification.');
+}
+
+export function subscribeToNotifications(profileId, onNotification) {
+  const channel = client().channel(`clover-notifications-${profileId}`)
+    .on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'notifications', filter: `profile_id=eq.${profileId}`,
+    }, payload => onNotification(mapNotification(payload.new)))
+    .subscribe();
+  return () => { client().removeChannel(channel); };
+}
+
+function mapMessage(row, profiles) {
+  const sender = profiles.get(row.sender_id);
+  return {
+    id: row.id,
+    circleId: row.circle_id,
+    senderId: row.sender_id,
+    senderName: sender?.display_name || 'Clover member',
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+async function hydrateMessages(rows) {
+  const profileIds = [...new Set(rows.map(row => row.sender_id))];
+  const profiles = profileIds.length
+    ? check(await client().from('profiles').select('id, display_name').in('id', profileIds), 'Could not load chat members.')
+    : [];
+  return rows.map(row => mapMessage(row, new Map(profiles.map(profile => [profile.id, profile]))));
+}
+
+export async function loadCircleMessages(circleId) {
+  const rows = check(await client().from('circle_messages').select('*').eq('circle_id', circleId).order('created_at', { ascending: true }).limit(200), 'Could not load this Clover chat.');
+  return hydrateMessages(rows);
+}
+
+export async function sendCircleMessage(profileId, circleId, body) {
+  const row = check(await client().from('circle_messages').insert({ circle_id: circleId, sender_id: profileId, body: body.trim() }).select().single(), 'Could not send this message.');
+  const messages = await hydrateMessages([row]);
+  return messages[0];
+}
+
+export async function markCircleMessagesRead(profileId, messageIds) {
+  if (!messageIds.length) return;
+  check(await client().from('circle_message_reads').upsert(messageIds.map(messageId => ({ message_id: messageId, profile_id: profileId })), { onConflict: 'message_id,profile_id' }), 'Could not update chat status.');
+}
+
+export function subscribeToCircleMessages(circleId, onMessage) {
+  const channel = client().channel(`clover-chat-${circleId}`)
+    .on('postgres_changes', {
+      event: 'INSERT', schema: 'public', table: 'circle_messages', filter: `circle_id=eq.${circleId}`,
+    }, async payload => {
+      const messages = await hydrateMessages([payload.new]);
+      if (messages[0]) onMessage(messages[0]);
+    })
+    .subscribe();
+  return () => { client().removeChannel(channel); };
 }
 
 export async function loadReminders() {

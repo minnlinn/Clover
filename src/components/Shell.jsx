@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import CloverWordmark from './CloverWordmark';
 import tearyClover from '../assets/clover-teary.svg';
+import NotificationsPanel from './NotificationsPanel';
+import ChatPanel from './ChatPanel';
 
 const links = [
   ['/', House, 'Home'],
@@ -24,15 +26,17 @@ const accountLinks = [
   ['/settings#accessibility', Accessibility, 'Accessibility'],
 ];
 
-export default function Shell({ children, onLogout }) {
+export default function Shell({ children, onLogout, notifications = [], circleMembers = [], circles = [], profile, onMarkNotification, onDismissNotification, onRespondInvitation, onSendMessage }) {
   const { pathname, hash } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const account = useRef(null);
   const trigger = useRef(null);
   const logoutDialog = useRef(null);
 
   useEffect(() => {
     setMenuOpen(false);
+    setNotificationsOpen(false);
   }, [pathname, hash]);
 
   useEffect(() => {
@@ -78,6 +82,7 @@ export default function Shell({ children, onLogout }) {
             <button type="button" onClick={() => logoutDialog.current.showModal()}><LogOut size={19} aria-hidden="true" /> Log out</button>
           </div>
         </div>
+        <NotificationsPanel notifications={notifications} members={circleMembers} open={notificationsOpen} onClose={() => setNotificationsOpen(current => !current)} onMark={onMarkNotification} onDismiss={onDismissNotification} onRespond={onRespondInvitation} />
       </header>
       <dialog className="logout-dialog" ref={logoutDialog} aria-labelledby="logout-title" onClose={() => trigger.current?.focus()}>
         <img src={tearyClover} width="76" height="80" alt="" />
@@ -99,6 +104,7 @@ export default function Shell({ children, onLogout }) {
         ))}
       </nav>
       <main className="route-stage" key={pathname}>{children}</main>
+      <ChatPanel circles={circles} profile={profile} notifications={notifications} onSendMessage={onSendMessage} onMarkNotification={onMarkNotification} />
     </div>
   );
 }

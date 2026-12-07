@@ -50,6 +50,7 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 }
 
 .app-header {
+  position: relative;
   min-height: 72px;
   display: flex;
   align-items: center;
@@ -502,6 +503,345 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 .invitation-done-button {
   display: block;
   margin: .85rem auto 0;
+}
+
+.invitation-code-copy {
+  margin: .7rem 0 0!important;
+  font-size: .86rem;
+}
+
+.join-clover-card {
+  background: var(--blue-wash);
+}
+
+.notification-control {
+  position: relative;
+  z-index: 25;
+}
+
+.notification-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--beet-red);
+  background: var(--blue-wash);
+}
+
+.notification-badge,
+.chat-badge {
+  position: absolute;
+  top: -.2rem;
+  right: -.2rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 .25rem;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--beet-red);
+  font-size: .64rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.notification-panel,
+.chat-panel {
+  background: #FFF9F0;
+  border: 1px solid rgba(104, 0, 44, .18);
+  box-shadow: 0 1.5rem 4rem rgba(68, 25, 16, .2);
+}
+
+.notification-panel {
+  position: absolute;
+  top: 3.35rem;
+  right: 0;
+  width: min(23rem, calc(100vw - 2rem));
+  max-height: min(70vh, 34rem);
+  overflow: auto;
+  padding: 1rem;
+  border-radius: 20px;
+}
+
+.notification-panel-head,
+.chat-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.notification-panel-head h2,
+.chat-panel-head h2 {
+  margin-bottom: 0;
+}
+
+.notification-panel-head .icon-btn,
+.chat-panel-head .icon-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.notification-list {
+  display: grid;
+  gap: .55rem;
+}
+
+.notification-item {
+  position: relative;
+  display: flex;
+  gap: .65rem;
+  padding: .75rem .5rem;
+  border-top: 1px solid var(--edge);
+}
+
+.notification-item.unread {
+  background: color-mix(in srgb, var(--pink-wash) 48%, transparent);
+  border-radius: 12px;
+}
+
+.notification-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--beet-red);
+  background: var(--pink-wash);
+}
+
+.notification-copy {
+  min-width: 0;
+  padding-right: 1rem;
+}
+
+.notification-copy b,
+.notification-copy p,
+.notification-copy small {
+  display: block;
+}
+
+.notification-copy p,
+.notification-copy small {
+  margin: .1rem 0 0;
+  font-size: .78rem;
+}
+
+.notification-copy small {
+  color: var(--muted-ink);
+}
+
+.notification-copy .text-btn {
+  padding-left: 0;
+  font-size: .8rem;
+}
+
+.notification-actions {
+  display: flex;
+  gap: .4rem;
+  margin-top: .55rem;
+}
+
+.notification-actions .small {
+  padding: .42rem .6rem;
+}
+
+.notification-dismiss {
+  position: absolute;
+  top: .55rem;
+  right: .15rem;
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  color: var(--muted-ink);
+  background: none;
+}
+
+.notification-empty,
+.chat-empty {
+  padding: 1.5rem .75rem;
+  text-align: center;
+}
+
+.notification-empty svg,
+.chat-empty svg {
+  color: var(--beet-red);
+}
+
+.notification-empty p,
+.chat-empty p {
+  margin-bottom: 0;
+  font-size: .86rem;
+}
+
+.floating-chat-button {
+  position: fixed;
+  z-index: 18;
+  right: max(1rem, calc((100vw - 980px) / 2 + 1rem));
+  bottom: calc(5.6rem + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border: 3px solid #FFF9F0;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--beet-red);
+  box-shadow: 0 .7rem 1.5rem rgba(68, 25, 16, .24);
+}
+
+.floating-chat-button::before {
+  content: '';
+  position: absolute;
+  inset: .35rem;
+  border: 1px solid rgba(255, 255, 255, .5);
+  border-radius: 50%;
+}
+
+.floating-chat-button svg {
+  position: relative;
+}
+
+.chat-badge {
+  top: -.35rem;
+  right: -.35rem;
+}
+
+.chat-panel {
+  position: fixed;
+  z-index: 19;
+  right: max(1rem, calc((100vw - 980px) / 2 + 1rem));
+  bottom: calc(10rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  width: min(23rem, calc(100vw - 2rem));
+  max-height: min(70vh, 36rem);
+  padding: 1rem;
+  border-radius: 22px;
+}
+
+.chat-circle-select {
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.chat-circle-select select {
+  margin-top: .3rem;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  min-height: 10rem;
+  max-height: 22rem;
+  margin: .8rem -.2rem .6rem;
+  padding: .25rem .2rem;
+  overflow: auto;
+}
+
+.chat-message {
+  align-self: flex-start;
+  max-width: 85%;
+  padding: .55rem .7rem;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--blue-wash);
+}
+
+.chat-message.mine {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--pink-wash);
+}
+
+.chat-message div {
+  display: flex;
+  justify-content: space-between;
+  gap: .6rem;
+}
+
+.chat-message b,
+.chat-message small {
+  font-size: .72rem;
+}
+
+.chat-message small {
+  color: var(--muted-ink);
+}
+
+.chat-message p {
+  margin: .2rem 0 0;
+  color: var(--rum-raisin);
+  font-size: .88rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-compose {
+  display: flex;
+  gap: .45rem;
+}
+
+.chat-compose input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--control-edge);
+  border-radius: 12px;
+  padding: .65rem .7rem;
+  background: #fff;
+}
+
+.chat-compose .primary {
+  flex: none;
+  width: 2.8rem;
+  padding: .5rem;
+}
+
+.shared-diary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.shared-entry-media {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .6rem;
+  margin-top: .8rem;
+}
+
+@media (max-width: 600px) {
+  .notification-panel {
+    position: fixed;
+    top: 4.2rem;
+    right: 1rem;
+  }
+
+  .chat-panel {
+    right: 1rem;
+    bottom: calc(9.7rem + env(safe-area-inset-bottom));
+  }
+
+  .shared-diary-head {
+    flex-direction: column;
+  }
+
+  .shared-diary-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .shared-diary-actions button {
+    flex: 1;
+  }
 }
 
 .profile-preview{margin:1rem 0;display:flex;align-items:center;justify-content:center;gap:.7rem;font-family:var(--heading-font);font-size:1.2rem}html.large-text{font-size:18px}

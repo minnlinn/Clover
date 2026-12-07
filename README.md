@@ -19,6 +19,7 @@
 - Editable calendar appointments and a large-text family care view.
 - Clearly labelled Moments-to-Actions demonstration suggestions; it does **not** use AI.
 - Settings, private profile photos, real circle invitations, validation and database-backed empty states.
+- Shared diary composition with private/circle visibility, persistent notifications, invitation codes and realtime circle chat (after the incremental migration).
 
 ## Important prototype boundaries
 
@@ -32,7 +33,7 @@ The app requires Supabase at runtime. Diary entries, private media, profiles, ci
 4. In **Authentication → Providers → Email**, enable email sign-ups and email confirmations if you want verification before first login.
 5. In Vercel, keep `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` set for Preview and Production, then redeploy.
 
-Circle invitations currently create a secure, expiring invitation link for the inviter to send. The recipient must register with the invited email address before opening the link.
+Circle invitations create secure, expiring links and email-bound codes. Existing users receive an in-app invitation notification; new users can continue the invitation through sign-up and email verification.
 
 ## GitHub repository (`minnlinn/Clover`)
 

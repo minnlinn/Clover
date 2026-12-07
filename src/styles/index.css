@@ -469,4 +469,39 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
   margin-top: 1rem;
 }
 
+.invitation-link-field {
+  display: block;
+  width: 100%;
+  margin-top: 1rem;
+  padding: .72rem 1rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 12px;
+  color: var(--rum-raisin);
+  background: #fff;
+  font-size: .82rem;
+}
+
+.invitation-link-field:focus-visible {
+  outline: 3px solid var(--beet-red);
+  outline-offset: 2px;
+}
+
+.invitation-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+}
+
+.invitation-copy-error {
+  margin: .75rem auto 0!important;
+  color: var(--beet-red);
+  font-size: .86rem;
+}
+
+.invitation-done-button {
+  display: block;
+  margin: .85rem auto 0;
+}
+
 .profile-preview{margin:1rem 0;display:flex;align-items:center;justify-content:center;gap:.7rem;font-family:var(--heading-font);font-size:1.2rem}html.large-text{font-size:18px}

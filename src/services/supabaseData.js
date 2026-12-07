@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 
 const MEDIA_BUCKET = 'clover-media';
 const AVATAR_BUCKET = 'clover-avatars';
+const PRODUCTION_URL = 'https://clover-one-self.vercel.app';
 const SIGNED_URL_SECONDS = 60 * 60;
 
 function client() {
@@ -242,7 +243,7 @@ export async function inviteToCircle(circleId, email) {
   return {
     token: invitation.token,
     expiresAt: invitation.expires_at,
-    url: `${window.location.origin}/groups?invite=${encodeURIComponent(invitation.token)}`,
+    url: `${PRODUCTION_URL}/groups?invite=${encodeURIComponent(invitation.token)}`,
   };
 }
 

@@ -48,7 +48,7 @@ import CareGames from './pages/CareGames';
 import Highlights from './pages/Highlights';
 import { AIPreview, Auth, Capture, Diary, Groups, Home, ProfileSetup, Settings, SharedDiary, Welcome } from './pages/Pages';
 
-const emptyProfile = { name: '', color: '#f49ab5', careView: 'simple', largeText: false, avatarPath: null };
+const emptyProfile = { name: '', color: '#f49ab5', careView: 'simple', defaultVisibility: 'private', largeText: false, avatarPath: null };
 
 function LoadingScreen({ message = 'Loading your Clover…' }) {
   return <div className="clover-site"><main className="route-stage"><p className="notice">{message}</p></main></div>;
@@ -80,6 +80,7 @@ export default function App() {
   const [locationShares, setLocationShares] = useState([]);
   const [gameProgress, setGameProgress] = useState({ players: [], wins: [] });
   const [notifications, setNotifications] = useState([]);
+  const [respondingInvitationId, setRespondingInvitationId] = useState(null);
   const signedIn = Boolean(session);
   const user = session?.user ?? null;
 
@@ -223,6 +224,13 @@ export default function App() {
     return saved;
   }
 
+  async function saveProfilePreferences(changes) {
+    const saved = await saveProfile(user.id, { ...profile, ...changes });
+    setProfileState(current => ({ ...current, ...saved }));
+    setLargeTextState(saved.largeText);
+    return saved;
+  }
+
   function updateLargeText(next) {
     setLargeTextState(current => {
       const resolved = typeof next === 'function' ? next(current) : next;
@@ -311,11 +319,37 @@ export default function App() {
   }
 
   async function respondInvitation(notification, accept) {
+    if (respondingInvitationId === notification.id) return;
+    setRespondingInvitationId(notification.id);
     try {
-      await respondToInvitation(notification.payload.invitation_id, accept);
-      if (accept) setCircles(await loadCircles());
-      await markNotification(notification.id);
-    } catch (error) { setDataError(error.message); }
+      const circleId = await respondToInvitation(notification.payload.invitation_id, accept);
+      setNotifications(current => current.map(item => item.id === notification.id ? {
+        ...item,
+        readAt: item.readAt || new Date().toISOString(),
+        payload: { ...item.payload, circle_id: circleId || item.payload.circle_id, invitation_status: accept ? 'accepted' : 'declined' },
+      } : item));
+      if (accept) {
+        try { setCircles(await loadCircles()); }
+        catch (loadError) { setDataError(loadError.message || 'The invitation was accepted, but Clover could not refresh your circles.'); }
+      }
+      await markNotificationRead(notification.id);
+    } catch (error) {
+      setDataError(error.message || 'Could not respond to this invitation.');
+    } finally {
+      setRespondingInvitationId(null);
+    }
+  }
+
+  async function switchAccount() {
+    const pendingPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (pendingPath !== '/') window.sessionStorage.setItem('clover-pending-path', pendingPath);
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      setDataError(error.message || 'Could not switch accounts.');
+      return;
+    }
+    setSession(null);
+    navigate('/auth', { replace: true, state: { from: pendingPath, switchAccount: true } });
   }
 
   async function sendMessage(circleId, body) {
@@ -401,7 +435,8 @@ export default function App() {
     onSaveReminder: persistReminder, onToggleReminder: completeReminder, onCheckIn: updateCheckIn,
     onUpdateLocation: updateLocation, onAddPlayer: addPlayer, onCompleteGame: completeGame,
     onAvatarUpload: handleAvatarUpload, onAvatarRemove: handleAvatarRemove,
-    largeText, setLargeText: updateLargeText, onSaveName: saveProfileName,
+    largeText, setLargeText: updateLargeText, onSaveName: saveProfileName, onSavePreferences: saveProfilePreferences,
+    accountEmail: user?.email || '',
     notifications, onMarkNotification: markNotification, onDismissNotification: removeNotification,
     onRespondInvitation: respondInvitation, onSendMessage: sendMessage, onShareToChat: shareEntryToChat,
   };
@@ -424,7 +459,7 @@ export default function App() {
           <Route path="/auth" element={signedIn && !showAuthCallback && authMode !== 'update-password' ? <Navigate to="/" replace /> : <Auth authCallback={authCallback} onAuthenticate={authenticate} onResetPassword={resetPassword} onUpdatePassword={updatePassword} supabaseConfigured={supabaseConfigured} />} />
           <Route path="/setup" element={signedIn ? <ProfileSetup {...pageData} /> : <Navigate to="/" replace />} />
           <Route path="*" element={signedIn ? (
-            <Shell onLogout={leaveClover} {...pageData}>
+            <Shell onLogout={leaveClover} onSwitchAccount={switchAccount} user={user} {...pageData}>
               <Routes>
                 <Route path="/" element={<Home {...pageData} />} />
                 <Route path="/diary" element={<Diary {...pageData} />} />

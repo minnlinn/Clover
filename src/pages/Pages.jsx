@@ -192,7 +192,7 @@ export function Home({ entries, appointments, profile, circles }) {
 }
 
 function EntryForm({ entry, circles, onSave, onCancel }) {
-  const [draft, setDraft] = useState({ ...entry, circleId: entry.circleId || circles[0]?.id || '' });
+  const [draft, setDraft] = useState({ ...entry, circleId: entry.circleId || '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   function change(event) { const { name, value } = event.target; setDraft(current => ({ ...current, [name]: value })); }
@@ -227,7 +227,7 @@ function ShareDiaryDialog({ entry, circles, onCancel, onShare }) {
   return <div className="auth-modal-backdrop" role="presentation"><section className="auth-confirmation-modal share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-diary-title"><div className="auth-success-icon" aria-hidden="true"><MessageCircle size={32} /></div><p className="eyebrow">CLOVER CHAT</p><h2 id="share-diary-title">Share this memory</h2><p>Choose a Clover conversation for <b>{entry.title}</b>.</p>{circles.length ? <form onSubmit={submit}><label>Select a Clover<select value={circleId} onChange={event => setCircleId(event.target.value)}>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select></label>{changesVisibility && <p className="share-dialog-warning">This memory is private. Confirming will make it visible to the selected Clover.</p>}{!changesVisibility && !alreadyShared && <p className="share-dialog-warning">This memory will also be shared with the selected Clover.</p>}{alreadyShared && <p className="share-dialog-note">This memory is already shared with this Clover. We’ll send a linked preview to chat.</p>}{error && <p className="notice" role="alert">{error}</p>}<div className="form-actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={busy || !selectedCircle}>{busy ? 'Sharing…' : 'Share to Chat'}</button></div></form> : <><p className="notice">Join a Clover before sharing a memory in chat.</p><button className="primary" type="button" onClick={onCancel}>Done</button></>}</section></div>;
 }
 
-export function Diary({ entries, circles, onSaveEntry, onDeleteEntry, onShareToChat }) {
+export function Diary({ entries, circles, profile, onSaveEntry, onDeleteEntry, onShareToChat }) {
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(null);
   const [sharing, setSharing] = useState(null);
@@ -237,7 +237,7 @@ export function Diary({ entries, circles, onSaveEntry, onDeleteEntry, onShareToC
     if (!window.confirm('Delete this diary entry?')) return;
     try { await onDeleteEntry(entryId); } catch (removeError) { setError(removeError.message); }
   }
-  return <><div className="page-head"><div><p className="eyebrow">YOUR MEMORIES</p><h1>Diary</h1></div><button className="icon-btn" onClick={() => setEditing({ title: '', caption: '', visibility: 'private', date: new Date().toISOString().slice(0, 10), type: 'text' })}><Plus /></button></div>
+  return <><div className="page-head"><div><p className="eyebrow">YOUR MEMORIES</p><h1>Diary</h1></div><button className="icon-btn" onClick={() => setEditing({ title: '', caption: '', visibility: profile?.defaultVisibility === 'shared' ? 'shared' : 'private', date: new Date().toISOString().slice(0, 10), type: 'text' })}><Plus /></button></div>
     <div className="filters">{[['all', 'All'], ['private', 'Private'], ['shared', 'Shared']].map(([value, label]) => <button className={filter === value ? 'active' : ''} onClick={() => setFilter(value)} key={value}>{label}</button>)}</div>
     {error && <p className="notice" role="alert">{error}</p>}
     {editing && <EntryForm entry={editing} circles={circles} onCancel={() => setEditing(null)} onSave={async entry => { await onSaveEntry(entry); setEditing(null); }} />}
@@ -468,11 +468,13 @@ export function AIPreview({ onSaveEntry, onSaveAppointment }) {
 
 function Suggestion({ drawing, title, text, accepted, onAccept, onReject }) { return <Card className="suggestion"><InkDrawing name={drawing} /><div><small>DEMONSTRATION SUGGESTION</small><h3>{title}</h3><p>{text}</p>{accepted === true ? <p className="accepted"><Check /> Added to your Clover</p> : accepted === 'rejected' ? <p>Dismissed</p> : <div className="form-actions"><button onClick={onReject}>Reject</button><button className="primary small" onClick={onAccept}>Accept</button></div>}</div></Card>; }
 
-export function Settings({ profile, setProfile, largeText, setLargeText, onAvatarUpload, onAvatarRemove, onSaveName }) {
+export function Settings({ profile, largeText, circles = [], onAvatarUpload, onAvatarRemove, onSaveName, onSavePreferences }) {
   const nameInput = useRef(null);
   const [nameDraft, setNameDraft] = useState(profile.name);
   const [nameState, setNameState] = useState('idle');
   const [nameError, setNameError] = useState('');
+  const [preferenceState, setPreferenceState] = useState('');
+  const [preferenceError, setPreferenceError] = useState('');
 
   useEffect(() => {
     if (nameState === 'idle' || nameState === 'saved') setNameDraft(profile.name);
@@ -509,5 +511,24 @@ export function Settings({ profile, setProfile, largeText, setLargeText, onAvata
     }
   }
 
-  return <><div className="page-head"><div><p className="eyebrow">YOUR CLOVER</p><h1>Settings</h1></div></div><div className="spread-two settings-spread"><Card><h2>Profile</h2><ProfilePhoto photoUrl={profile.avatarUrl} onUpload={onAvatarUpload} onRemove={() => onAvatarRemove()} /><label>Name<div className="profile-name-control"><input ref={nameInput} value={nameDraft} readOnly={nameState !== 'editing'} onChange={event => setNameDraft(event.target.value)} aria-describedby={nameError ? 'profile-name-error' : undefined} /><div className="profile-name-action">{nameState === 'idle' && <button type="button" className="profile-name-edit" aria-label="Edit profile name" onClick={beginNameEdit}><Pencil size={16} aria-hidden="true" /></button>}{(nameState === 'editing' || nameState === 'saving') && <button type="button" className="profile-name-save" disabled={nameState === 'saving'} onClick={saveName}>{nameState === 'saving' ? 'Saving…' : 'Save'}</button>}{nameState === 'saved' && <span className="profile-name-saved" role="status"><Check size={16} aria-hidden="true" /> Saved!</span>}</div></div></label>{nameError && <p className="profile-name-error" id="profile-name-error" role="alert">{nameError}</p>}<p>Leaf colour</p><LeafColourPicker colour={profile.color} onSelect={color => setProfile({ ...profile, color })} /></Card><Card><h2>Privacy</h2><div className="setting-row"><div><b>Default diary visibility</b><p>New entries are private by default.</p></div><Lock /></div><div className="setting-row"><div><b>Shared group access</b><p>Invitees only see the circles and moments shared with them.</p></div><Users /></div></Card><Card id="care-preferences"><h2>Care preferences</h2><label>Care Circle view<select value={profile.careView === 'family' ? 'family' : 'simple'} onChange={event => setProfile({ ...profile, careView: event.target.value })}><option value="simple">Simple view</option><option value="family">Family view</option></select></label><p>Family view adds shared moments and appointments to Care Circle.</p></Card><Card id="accessibility"><h2>Accessibility</h2><div className="setting-row"><div><b>Larger reading text</b><p>Increase text size across Clover.</p></div><button type="button" className={largeText ? 'toggle on' : 'toggle'} aria-label="Larger reading text" aria-pressed={largeText} onClick={() => setLargeText(current => !current)}><i /></button></div></Card><Card><h2>Account</h2><p className="notice">Your account and Clover data are protected by Supabase authentication and database policies.</p></Card></div></>;
+  async function savePreference(changes) {
+    setPreferenceError('');
+    setPreferenceState('saving');
+    try {
+      await onSavePreferences(changes);
+      setPreferenceState('saved');
+      window.setTimeout(() => setPreferenceState(current => current === 'saved' ? '' : current), 2200);
+    } catch (error) {
+      setPreferenceState('');
+      setPreferenceError(error.message || 'Could not save this setting. Please try again.');
+    }
+  }
+
+  return <><div className="page-head"><div><p className="eyebrow">YOUR CLOVER</p><h1>Settings</h1></div></div><div className="spread-two settings-spread">
+    <Card><h2>Profile</h2><ProfilePhoto photoUrl={profile.avatarUrl} onUpload={onAvatarUpload} onRemove={onAvatarRemove} /><label>Name<div className="profile-name-control"><input ref={nameInput} value={nameDraft} readOnly={nameState !== 'editing'} onChange={event => setNameDraft(event.target.value)} aria-describedby={nameError ? 'profile-name-error' : undefined} /><div className="profile-name-action">{nameState === 'idle' && <button type="button" className="profile-name-edit" aria-label="Edit profile name" onClick={beginNameEdit}><Pencil size={16} aria-hidden="true" /></button>}{(nameState === 'editing' || nameState === 'saving') && <button type="button" className="profile-name-save" disabled={nameState === 'saving'} onClick={saveName}>{nameState === 'saving' ? 'Saving…' : 'Save'}</button>}{nameState === 'saved' && <span className="profile-name-saved" role="status"><Check size={16} aria-hidden="true" /> Saved!</span>}</div></div></label>{nameError && <p className="profile-name-error" id="profile-name-error" role="alert">{nameError}</p>}<div className="settings-label-row"><p>Leaf colour</p>{preferenceState === 'saved' && <small role="status">Saved</small>}</div><LeafColourPicker colour={profile.color} onSelect={color => savePreference({ color })} /></Card>
+    <Card><h2>Privacy</h2><label>Default visibility<select value={profile.defaultVisibility === 'shared' ? 'shared' : 'private'} onChange={event => savePreference({ defaultVisibility: event.target.value })}><option value="private">Private</option><option value="shared">Shared</option></select></label><p className="setting-helper">Shared still requires choosing an authorised Clover for each entry.</p><div className="setting-row"><div><b>Shared circles</b><p>Review membership and manage sharing.</p></div><Link className="settings-link" to="/groups">Manage circles <Users size={16} aria-hidden="true" /></Link></div></Card>
+    <Card id="care-preferences"><h2>Care</h2><label>View mode<select value={profile.careView === 'family' ? 'family' : 'simple'} onChange={event => savePreference({ careView: event.target.value })}><option value="simple">Simple view</option><option value="family">Family view</option></select></label><p className="setting-helper">Family view adds shared moments and appointments.</p></Card>
+    <Card id="accessibility"><h2>Accessibility</h2><div className="setting-row"><div><b>Larger text</b><p>Increase reading size across Clover.</p></div><button type="button" className={largeText ? 'toggle on' : 'toggle'} aria-label="Larger reading text" aria-pressed={largeText} onClick={() => savePreference({ largeText: !largeText })}><i /></button></div></Card>
+    {preferenceState === 'saving' && <p className="settings-feedback" role="status">Saving setting…</p>}{preferenceState === 'saved' && <p className="settings-feedback saved" role="status">Settings saved.</p>}{preferenceError && <p className="settings-feedback error" role="alert">{preferenceError}</p>}
+  </div></>;
 }

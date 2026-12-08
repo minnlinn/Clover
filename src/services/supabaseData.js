@@ -21,6 +21,7 @@ function mapProfile(row, user) {
     name: row?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Friend',
     color: row?.leaf_color || '#f49ab5',
     careView: row?.care_view === 'family' ? 'family' : 'simple',
+    defaultVisibility: row?.default_diary_visibility === 'shared' ? 'shared' : 'private',
     avatarPath: row?.avatar_path || null,
     largeText: Boolean(row?.large_text),
   };
@@ -47,6 +48,7 @@ export async function saveProfile(userId, profile) {
     display_name: profile.name.trim() || 'Friend',
     leaf_color: profile.color,
     care_view: profile.careView === 'family' ? 'family' : 'simple',
+    default_diary_visibility: profile.defaultVisibility === 'shared' ? 'shared' : 'private',
     large_text: Boolean(profile.largeText),
     avatar_path: profile.avatarPath || null,
   }).select().single(), 'Could not save your profile.');

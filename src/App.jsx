@@ -29,10 +29,12 @@ import {
   resetPassword,
   saveAppointment,
   saveEntry,
+  saveDiaryEntryShare,
   saveLocationShare,
   saveProfile,
   saveReminder,
   sendCircleMessage,
+  sendDiaryMessage,
   setCheckIn,
   subscribeToNotifications,
   stopLocationShare,
@@ -320,6 +322,18 @@ export default function App() {
     return sendCircleMessage(user.id, circleId, body);
   }
 
+  async function shareEntryToChat(entry, circleId) {
+    try {
+      let currentEntry = entry;
+      if (entry.visibility !== 'shared') {
+        currentEntry = await saveEntry(user.id, { ...entry, visibility: 'shared', circleId });
+      }
+      await saveDiaryEntryShare(user.id, currentEntry.id, circleId);
+      setEntries(await loadEntries());
+      return await sendDiaryMessage(user.id, circleId, currentEntry.id);
+    } catch (error) { return report(error); }
+  }
+
   async function persistReminder(reminder) {
     try {
       await saveReminder(user.id, reminder);
@@ -389,7 +403,7 @@ export default function App() {
     onAvatarUpload: handleAvatarUpload, onAvatarRemove: handleAvatarRemove,
     largeText, setLargeText: updateLargeText, onSaveName: saveProfileName,
     notifications, onMarkNotification: markNotification, onDismissNotification: removeNotification,
-    onRespondInvitation: respondInvitation, onSendMessage: sendMessage,
+    onRespondInvitation: respondInvitation, onSendMessage: sendMessage, onShareToChat: shareEntryToChat,
   };
   const theme = pathname.split('/')[1] || (signedIn ? 'home' : 'welcome');
   const showAuthCallback = isVerificationCallback || authCallback;

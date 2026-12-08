@@ -63,16 +63,27 @@ async function signedUrl(path, bucket = MEDIA_BUCKET) {
 async function hydrateEntries(rows) {
   const ids = rows.map(row => row.id);
   if (!ids.length) return [];
-  const mediaRows = check(await client().from('diary_media').select('*').in('entry_id', ids).order('sort_order'), 'Could not load diary media.');
+  const [mediaResult, shareResult] = await Promise.all([
+    client().from('diary_media').select('*').in('entry_id', ids).order('sort_order'),
+    client().from('diary_entry_shares').select('entry_id, circle_id').in('entry_id', ids),
+  ]);
+  const mediaRows = check(mediaResult, 'Could not load diary media.');
+  const shareRows = check(shareResult, 'Could not load diary sharing.');
   const media = await Promise.all(mediaRows.map(async row => ({
     ...row,
     url: await signedUrl(row.storage_path),
   })));
   const mediaByEntry = new Map();
+  const sharesByEntry = new Map();
   media.forEach(item => {
     const list = mediaByEntry.get(item.entry_id) ?? [];
     list.push(item);
     mediaByEntry.set(item.entry_id, list);
+  });
+  shareRows.forEach(item => {
+    const list = sharesByEntry.get(item.entry_id) ?? [];
+    list.push(item.circle_id);
+    sharesByEntry.set(item.entry_id, list);
   });
 
   return rows.map(row => {
@@ -88,6 +99,7 @@ async function hydrateEntries(rows) {
       visibility: row.visibility,
       type: row.entry_type,
       circleId: row.circle_id,
+      circleIds: [...new Set([row.circle_id, ...(sharesByEntry.get(row.id) ?? [])].filter(Boolean))],
       image: photo?.url || null,
       audio: voice?.url || null,
       media: entryMedia,
@@ -145,6 +157,9 @@ export async function saveEntry(userId, entry) {
     saved = check(await client().from('diary_entries').insert(row).select().single(), 'Could not save this diary entry.');
   }
   try {
+    if (row.visibility === 'shared' && row.circle_id) {
+      await saveDiaryEntryShare(userId, saved.id, row.circle_id);
+    }
     if (!entry.id) {
       await uploadEntryMedia(userId, saved.id, 'photo', entry.image);
       await uploadEntryMedia(userId, saved.id, 'voice', entry.audioBlob || entry.audio);
@@ -154,6 +169,10 @@ export async function saveEntry(userId, entry) {
     throw error;
   }
   return (await loadEntries()).find(item => item.id === saved.id);
+}
+
+export async function saveDiaryEntryShare(userId, entryId, circleId) {
+  check(await client().from('diary_entry_shares').upsert({ entry_id: entryId, circle_id: circleId, shared_by: userId }, { onConflict: 'entry_id,circle_id' }), 'Could not share this diary entry.');
 }
 
 export async function deleteEntry(entryId) {
@@ -294,7 +313,7 @@ export function subscribeToNotifications(profileId, onNotification) {
   return () => { client().removeChannel(channel); };
 }
 
-function mapMessage(row, profiles) {
+function mapMessage(row, profiles, entries) {
   const sender = profiles.get(row.sender_id);
   return {
     id: row.id,
@@ -302,6 +321,8 @@ function mapMessage(row, profiles) {
     senderId: row.sender_id,
     senderName: sender?.display_name || 'Clover member',
     body: row.body,
+    type: row.message_type || 'text',
+    diaryEntry: entries.get(row.diary_entry_id) || null,
     createdAt: row.created_at,
   };
 }
@@ -311,7 +332,12 @@ async function hydrateMessages(rows) {
   const profiles = profileIds.length
     ? check(await client().from('profiles').select('id, display_name').in('id', profileIds), 'Could not load chat members.')
     : [];
-  return rows.map(row => mapMessage(row, new Map(profiles.map(profile => [profile.id, profile]))));
+  const entryIds = [...new Set(rows.map(row => row.diary_entry_id).filter(Boolean))];
+  const entryRows = entryIds.length
+    ? check(await client().from('diary_entries').select('*').in('id', entryIds), 'Could not load shared diary links.')
+    : [];
+  const entries = new Map((await hydrateEntries(entryRows)).map(entry => [entry.id, entry]));
+  return rows.map(row => mapMessage(row, new Map(profiles.map(profile => [profile.id, profile])), entries));
 }
 
 export async function loadCircleMessages(circleId) {
@@ -320,7 +346,13 @@ export async function loadCircleMessages(circleId) {
 }
 
 export async function sendCircleMessage(profileId, circleId, body) {
-  const row = check(await client().from('circle_messages').insert({ circle_id: circleId, sender_id: profileId, body: body.trim() }).select().single(), 'Could not send this message.');
+  const row = check(await client().from('circle_messages').insert({ circle_id: circleId, sender_id: profileId, body: body.trim(), message_type: 'text' }).select().single(), 'Could not send this message.');
+  const messages = await hydrateMessages([row]);
+  return messages[0];
+}
+
+export async function sendDiaryMessage(profileId, circleId, entryId) {
+  const row = check(await client().from('circle_messages').insert({ circle_id: circleId, sender_id: profileId, body: '', message_type: 'diary', diary_entry_id: entryId }).select().single(), 'Could not share this diary entry in chat.');
   const messages = await hydrateMessages([row]);
   return messages[0];
 }

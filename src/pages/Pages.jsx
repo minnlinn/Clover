@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Heart, Lock, MailCheck, Pencil, Plus, Share2, Trash2, Users, Volume2,
+  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronRight, CircleAlert, Clock, Edit3, Heart, Lock, MailCheck, MessageCircle, Pencil, Plus, Share2, Trash2, Users, Volume2,
 } from 'lucide-react';
 import CloverWordmark from '../components/CloverWordmark';
 import InkDrawing from '../components/InkDrawing';
 import ProfilePhoto from '../components/ProfilePhoto';
 import { resizePhoto } from '../data/photo';
-import LeafGroup, { MemberLeaf } from '../components/LeafGroup';
+import LeafGroup, { Flowerpot, MemberLeaf } from '../components/LeafGroup';
 import { getMomentKind } from '../data/journal';
 import { leafColour, leafPalette } from '../data/leafColours';
 
@@ -207,9 +207,30 @@ function EntryForm({ entry, circles, onSave, onCancel }) {
   </Card>;
 }
 
-export function Diary({ entries, circles, onSaveEntry, onDeleteEntry }) {
+function ShareDiaryDialog({ entry, circles, onCancel, onShare }) {
+  const [circleId, setCircleId] = useState(entry.circleId || circles[0]?.id || '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const selectedCircle = circles.find(circle => circle.id === circleId);
+  const alreadyShared = Boolean(entry.circleIds?.includes(circleId));
+  const changesVisibility = entry.visibility !== 'shared';
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!selectedCircle) return;
+    setBusy(true); setError('');
+    try { await onShare(entry, selectedCircle.id); }
+    catch (shareError) { setError(shareError.message || 'Could not share this memory in chat.'); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="auth-modal-backdrop" role="presentation"><section className="auth-confirmation-modal share-dialog" role="dialog" aria-modal="true" aria-labelledby="share-diary-title"><div className="auth-success-icon" aria-hidden="true"><MessageCircle size={32} /></div><p className="eyebrow">CLOVER CHAT</p><h2 id="share-diary-title">Share this memory</h2><p>Choose a Clover conversation for <b>{entry.title}</b>.</p>{circles.length ? <form onSubmit={submit}><label>Select a Clover<select value={circleId} onChange={event => setCircleId(event.target.value)}>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select></label>{changesVisibility && <p className="share-dialog-warning">This memory is private. Confirming will make it visible to the selected Clover.</p>}{!changesVisibility && !alreadyShared && <p className="share-dialog-warning">This memory will also be shared with the selected Clover.</p>}{alreadyShared && <p className="share-dialog-note">This memory is already shared with this Clover. We’ll send a linked preview to chat.</p>}{error && <p className="notice" role="alert">{error}</p>}<div className="form-actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={busy || !selectedCircle}>{busy ? 'Sharing…' : 'Share to Chat'}</button></div></form> : <><p className="notice">Join a Clover before sharing a memory in chat.</p><button className="primary" type="button" onClick={onCancel}>Done</button></>}</section></div>;
+}
+
+export function Diary({ entries, circles, onSaveEntry, onDeleteEntry, onShareToChat }) {
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(null);
+  const [sharing, setSharing] = useState(null);
   const [error, setError] = useState('');
   const shown = entries.filter(entry => filter === 'all' || entry.visibility === filter);
   async function remove(entryId) {
@@ -220,7 +241,8 @@ export function Diary({ entries, circles, onSaveEntry, onDeleteEntry }) {
     <div className="filters">{[['all', 'All'], ['private', 'Private'], ['shared', 'Shared']].map(([value, label]) => <button className={filter === value ? 'active' : ''} onClick={() => setFilter(value)} key={value}>{label}</button>)}</div>
     {error && <p className="notice" role="alert">{error}</p>}
     {editing && <EntryForm entry={editing} circles={circles} onCancel={() => setEditing(null)} onSave={async entry => { await onSaveEntry(entry); setEditing(null); }} />}
-    <div className="timeline">{shown.length ? shown.map(entry => <Card className="diary-entry" key={entry.id}><InkDrawing name={getMomentKind(entry)} className="entry-illustration" /><div className="entry-content"><small>{fmt(entry.date)} · {entry.visibility === 'shared' ? <><Share2 size={12} /> Shared</> : <><Lock size={12} /> Private</>}</small><h3>{entry.title}</h3><p>{entry.caption}</p>{entry.image && <img src={entry.image} alt="Diary upload" />}{entry.audio && <audio controls src={entry.audio} />}</div><div className="entry-actions"><button onClick={() => setEditing(entry)}><Edit3 size={16} /></button><button onClick={() => remove(entry.id)}><Trash2 size={16} /></button></div></Card>) : <Card className="empty"><BookOpen /><h3>No moments here yet</h3><p>Capture a little part of your day.</p></Card>}</div>
+    <div className="timeline">{shown.length ? shown.map(entry => <Card className="diary-entry" key={entry.id}><InkDrawing name={getMomentKind(entry)} className="entry-illustration" /><div className="entry-content"><small>{fmt(entry.date)} · {entry.visibility === 'shared' ? <><Share2 size={12} /> Shared</> : <><Lock size={12} /> Private</>}</small><h3>{entry.title}</h3><p>{entry.caption}</p>{entry.image && <img src={entry.image} alt="Diary upload" />}{entry.audio && <audio controls src={entry.audio} />}</div><div className="entry-actions"><button aria-label="Share diary entry to chat" onClick={() => setSharing(entry)}><MessageCircle size={16} /></button><button aria-label="Edit diary entry" onClick={() => setEditing(entry)}><Edit3 size={16} /></button><button aria-label="Delete diary entry" onClick={() => remove(entry.id)}><Trash2 size={16} /></button></div></Card>) : <Card className="empty"><BookOpen /><h3>No moments here yet</h3><p>Capture a little part of your day.</p></Card>}</div>
+    {sharing && <ShareDiaryDialog entry={sharing} circles={circles} onCancel={() => setSharing(null)} onShare={async (entry, circleId) => { await onShareToChat(entry, circleId); setSharing(null); }} />}
   </>;
 }
 
@@ -265,15 +287,16 @@ function SharedEntryForm({ circle, onSave, onCancel }) {
   return <Card className="form-card shared-entry-form"><h2>Share a moment with {circle.name}</h2><form onSubmit={submit}><label>Title<input value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} autoFocus maxLength={160} /></label><label>Caption<textarea value={draft.caption} onChange={event => setDraft({ ...draft, caption: event.target.value })} placeholder="What would you like your Clover to remember?" /></label><label>Date<input type="date" value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} /></label><div className="shared-entry-media"><label className="capture-option"><input type="file" accept="image/*" onChange={addPhoto} /><InkDrawing name="photo" /><b>Add photo</b><small>{image ? 'Photo ready' : 'Choose from device'}</small></label><button className={`capture-option ${recording ? 'recording' : ''}`} type="button" onClick={toggleRecording}><InkDrawing name="voice" /><b>{recording ? 'Stop recording' : 'Voice note'}</b><small>{audio ? 'Voice note ready' : 'Use your microphone'}</small></button></div>{image && <img className="upload-preview" src={image} alt="Shared moment preview" />}{audio && <audio controls src={audio} />}{error && <p className="notice" role="alert">{error}</p>}<div className="form-actions"><button type="button" onClick={onCancel}>Cancel</button><button className="primary" type="submit" disabled={busy}>{busy ? 'Sharing…' : 'Share moment'}</button></div></form></Card>;
 }
 
-export function SharedDiary({ entries, circles, profile, onSaveEntry, onDeleteEntry }) {
+export function SharedDiary({ entries, circles, profile, onSaveEntry, onDeleteEntry, onShareToChat }) {
   const { circleId, memberId } = useParams();
   const circle = circles.find(item => item.id === circleId);
   const member = circle?.members.find(item => item.id === memberId);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [sharing, setSharing] = useState(null);
   const [error, setError] = useState('');
   const sharedEntries = entries
-    .filter(entry => entry.circleId === circleId && entry.visibility === 'shared' && (!memberId || entry.ownerId === memberId))
+    .filter(entry => entry.visibility === 'shared' && (entry.circleIds?.includes(circleId) || entry.circleId === circleId) && (!memberId || entry.ownerId === memberId))
     .sort((a, b) => `${b.date}${b.id}`.localeCompare(`${a.date}${a.id}`));
 
   if (!circle || (memberId && !member)) {
@@ -303,9 +326,10 @@ export function SharedDiary({ entries, circles, profile, onSaveEntry, onDeleteEn
           {entry.image && <img src={entry.image} alt={`${member?.name || circle.name}'s shared diary upload`} />}
           {entry.audio && <audio controls preload="metadata" src={entry.audio} aria-label={`${member?.name || circle.name}'s shared voice recording`} />}
         </div>
-        {entry.ownerId === profile?.id && <div className="entry-actions"><button type="button" aria-label="Edit shared entry" onClick={() => setEditing(entry)}><Edit3 size={16} /></button><button type="button" aria-label="Delete shared entry" onClick={async () => { if (!window.confirm('Delete this shared diary entry?')) return; try { await onDeleteEntry(entry.id); } catch (deleteError) { setError(deleteError.message); } }}><Trash2 size={16} /></button></div>}
+        {entry.ownerId === profile?.id && <div className="entry-actions"><button type="button" aria-label="Share diary entry to chat" onClick={() => setSharing(entry)}><MessageCircle size={16} /></button><button type="button" aria-label="Edit shared entry" onClick={() => setEditing(entry)}><Edit3 size={16} /></button><button type="button" aria-label="Delete shared entry" onClick={async () => { if (!window.confirm('Delete this shared diary entry?')) return; try { await onDeleteEntry(entry.id); } catch (deleteError) { setError(deleteError.message); } }}><Trash2 size={16} /></button></div>}
       </Card>) : <Card className="empty"><BookOpen /><h2>No shared moments yet</h2><p>{member ? `${member.name} hasn't shared any diary entries with ${circle.name} yet.` : `No one has shared any diary entries with ${circle.name} yet.`}</p></Card>}
     </div>
+    {sharing && <ShareDiaryDialog entry={sharing} circles={circles} onCancel={() => setSharing(null)} onShare={async (entry, selectedCircleId) => { await onShareToChat(entry, selectedCircleId); setSharing(null); }} />}
   </section>;
 }
 
@@ -325,6 +349,10 @@ export function Groups({ circles, onCreateCircle, onInviteMember, onJoinCircle, 
   const [joinCodeError, setJoinCodeError] = useState('');
   const [joiningCode, setJoiningCode] = useState(false);
   const active = circles.find(circle => circle.id === selectedId) || circles[0];
+
+  useEffect(() => {
+    if (circles.length && !circles.some(circle => circle.id === selectedId)) setSelectedId(circles[0].id);
+  }, [circles, selectedId]);
 
   useEffect(() => {
     const token = params.get('invite');
@@ -386,10 +414,9 @@ export function Groups({ circles, onCreateCircle, onInviteMember, onJoinCircle, 
     {creating && <form className="card form-card" onSubmit={create}><h2>Create a Clover</h2><label>Circle name<input value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Sunday brunch club" required /></label><button className="primary" type="submit" disabled={!name.trim()}>Create circle</button></form>}
     {message && <p className="notice" role="status">{message}</p>}
     {inviteError && <p className="notice" role="alert">{inviteError}</p>}
-    {active && <Card className="form-card"><h2>Invite someone to {active.name}</h2><form onSubmit={invite}><label>Email address<input value={email} onChange={event => setEmail(event.target.value)} type="email" placeholder="Their email address" required /></label><button className="primary" type="submit">Create invitation link</button></form><p className="soft-copy">The invited person can open the link after creating an account with this email address.</p></Card>}
-    <Card className="form-card join-clover-card"><h2>Join a Clover</h2><form onSubmit={joinByCode}><label>Invitation code<input value={joinCode} onChange={event => setJoinCode(event.target.value.toUpperCase())} placeholder="e.g. 4A8F2C91B0D2" autoComplete="off" maxLength={12} required /></label><button className="primary" type="submit" disabled={joiningCode || !joinCode.trim()}>{joiningCode ? 'Checking…' : 'Join with code'}</button></form>{joinCodeError && <p className="notice" role="alert">{joinCodeError}</p>}<p className="soft-copy">Use the secure code shared with you. It expires after seven days and is tied to your Clover email address.</p></Card>
+    <div className="invitation-grid"><Card className="form-card invitation-card"><h2>Invite someone to a Clover</h2>{circles.length ? <form onSubmit={invite}><label>Select a Clover<select value={selectedId} onChange={event => setSelectedId(event.target.value)} required>{circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}</select></label><label>Email address<input value={email} onChange={event => setEmail(event.target.value)} type="email" placeholder="Their email address" required /></label><button className="primary" type="submit">Create invitation link</button></form> : <p className="soft-copy">Create or join a Clover first, then you can invite someone here.</p>}<p className="soft-copy">{active ? `Your invitation will add someone to ${active.name}.` : 'Only circles you belong to can be used for invitations.'}</p></Card><Card className="form-card join-clover-card invitation-card"><h2>Join a Clover</h2><form onSubmit={joinByCode}><label>Invitation code<input value={joinCode} onChange={event => setJoinCode(event.target.value.toUpperCase())} placeholder="e.g. 4A8F2C91B0D2" autoComplete="off" maxLength={12} required /></label><button className="primary" type="submit" disabled={joiningCode || !joinCode.trim()}>{joiningCode ? 'Checking…' : 'Join with code'}</button></form>{joinCodeError && <p className="notice" role="alert">{joinCodeError}</p>}<p className="soft-copy">Use the secure code shared with you. It expires after seven days and is tied to your Clover email address.</p></Card></div>
     <p className="soft-copy">The leaves in every Clover tell you who shares its memories.</p>
-    <div className="spread-two shared-groups">{circles.map(circle => <Card key={circle.id} className="shared-card"><LeafGroup members={circle.members} interactive onMemberSelect={member => navigate(`/groups/${circle.id}/diary/${member.id}`)} /><div><h2>{circle.name}</h2><p>{circle.members.map(member => member.name).join(' · ')}</p><button className="primary small" onClick={() => navigate(`/groups/${circle.id}/diary`)}>Open shared diary</button></div></Card>)}{!circles.length && <Card className="empty"><Users /><h3>No circles yet</h3><p>Create a Clover and invite the people you trust.</p></Card>}</div>
+    <div className="spread-two shared-groups">{circles.map(circle => <Card key={circle.id} className="shared-card flowerpot-card"><Flowerpot circle={circle} onMemberSelect={member => navigate(`/groups/${circle.id}/diary/${member.id}`)} onOpen={() => navigate(`/groups/${circle.id}/diary`)} /></Card>)}{!circles.length && <Card className="empty"><Users /><h3>No circles yet</h3><p>Create a Clover and invite the people you trust.</p></Card>}</div>
     {invitation && <div className="auth-modal-backdrop" role="presentation"><section className="auth-confirmation-modal invitation-modal" role="dialog" aria-modal="true" aria-labelledby="invitation-created-title"><div className="auth-success-icon" aria-hidden="true"><Heart size={34} /></div><p className="eyebrow">A LITTLE CLOVER NOTE</p><h2 id="invitation-created-title">Invitation Link Created!</h2><p>Your Clover invitation is ready! Share this link with someone you'd like to invite to your circle.</p><input className="invitation-link-field" aria-label="Clover invitation link" value={invitation.url} readOnly /><p className="invitation-code-copy">Invitation code: <b>{invitation.code}</b></p>{copyError && <p className="invitation-copy-error" role="alert">{copyError}</p>}<button className="primary invitation-copy-button" type="button" onClick={copyInvitationLink}>{copied ? <><Check size={17} aria-hidden="true" /> Copied!</> : 'Copy Link'}</button><button className="text-btn invitation-done-button" type="button" onClick={closeInvitation}>Done</button></section></div>}
   </>;
 }

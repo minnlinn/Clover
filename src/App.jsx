@@ -6,10 +6,12 @@ import meadowWallpaper from './assets/clover-meadow.jpg';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import {
   acceptInvitation,
+  acceptInvitationCode,
   addGamePlayer,
   createCircle,
   deleteAppointment,
   deleteEntry,
+  dismissNotification,
   inviteToCircle,
   loadAppointments,
   loadCheckIns,
@@ -17,17 +19,22 @@ import {
   loadEntries,
   loadGameProgress,
   loadLocationShares,
+  loadNotifications,
   loadProfile,
   loadReminders,
+  markNotificationRead,
   recordGameWin,
   removeAvatar,
+  respondToInvitation,
   resetPassword,
   saveAppointment,
   saveEntry,
   saveLocationShare,
   saveProfile,
   saveReminder,
+  sendCircleMessage,
   setCheckIn,
+  subscribeToNotifications,
   stopLocationShare,
   toggleReminder,
   updatePassword,
@@ -70,6 +77,7 @@ export default function App() {
   const [checkIns, setCheckIns] = useState([]);
   const [locationShares, setLocationShares] = useState([]);
   const [gameProgress, setGameProgress] = useState({ players: [], wins: [] });
+  const [notifications, setNotifications] = useState([]);
   const signedIn = Boolean(session);
   const user = session?.user ?? null;
 
@@ -131,7 +139,8 @@ export default function App() {
       loadCheckIns(),
       loadLocationShares(),
       loadGameProgress(),
-    ]).then(([nextProfile, nextEntries, nextAppointments, nextCircles, nextReminders, nextCheckIns, nextLocations, nextGames]) => {
+      loadNotifications(),
+    ]).then(([nextProfile, nextEntries, nextAppointments, nextCircles, nextReminders, nextCheckIns, nextLocations, nextGames, nextNotifications]) => {
       if (!mounted) return;
       setProfileState(nextProfile);
       setLargeTextState(nextProfile.largeText);
@@ -142,6 +151,7 @@ export default function App() {
       setCheckIns(nextCheckIns);
       setLocationShares(nextLocations);
       setGameProgress(nextGames);
+      setNotifications(nextNotifications);
       setDataReady(true);
     }).catch(error => {
       if (!mounted) return;
@@ -151,6 +161,13 @@ export default function App() {
 
     return () => { mounted = false; };
   }, [authReady, user?.id]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    return subscribeToNotifications(user.id, notification => {
+      setNotifications(current => [notification, ...current.filter(item => item.id !== notification.id)].slice(0, 100));
+    });
+  }, [user?.id]);
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('large-text', largeText);
@@ -266,6 +283,43 @@ export default function App() {
     }
   }
 
+  async function joinCircleByCode(code) {
+    try {
+      await acceptInvitationCode(code);
+      setCircles(await loadCircles());
+      return true;
+    } catch (error) {
+      setDataError(error.message || 'Could not accept this invitation code.');
+      return false;
+    }
+  }
+
+  async function markNotification(notificationId) {
+    try {
+      await markNotificationRead(notificationId);
+      setNotifications(current => current.map(item => item.id === notificationId ? { ...item, readAt: new Date().toISOString() } : item));
+    } catch (error) { setDataError(error.message); }
+  }
+
+  async function removeNotification(notificationId) {
+    try {
+      await dismissNotification(notificationId);
+      setNotifications(current => current.filter(item => item.id !== notificationId));
+    } catch (error) { setDataError(error.message); }
+  }
+
+  async function respondInvitation(notification, accept) {
+    try {
+      await respondToInvitation(notification.payload.invitation_id, accept);
+      if (accept) setCircles(await loadCircles());
+      await markNotification(notification.id);
+    } catch (error) { setDataError(error.message); }
+  }
+
+  async function sendMessage(circleId, body) {
+    return sendCircleMessage(user.id, circleId, body);
+  }
+
   async function persistReminder(reminder) {
     try {
       await saveReminder(user.id, reminder);
@@ -329,11 +383,13 @@ export default function App() {
     entries, appointments, profile, circles, circleMembers, reminders, checkIns, locationShares, gameProgress,
     setProfile: updateProfile, onSaveEntry: persistEntry, onDeleteEntry: removeEntry,
     onSaveAppointment: persistAppointment, onDeleteAppointment: removeAppointment,
-    onCreateCircle: persistCircle, onInviteMember: inviteMember, onJoinCircle: joinCircle,
+    onCreateCircle: persistCircle, onInviteMember: inviteMember, onJoinCircle: joinCircle, onJoinCircleByCode: joinCircleByCode,
     onSaveReminder: persistReminder, onToggleReminder: completeReminder, onCheckIn: updateCheckIn,
     onUpdateLocation: updateLocation, onAddPlayer: addPlayer, onCompleteGame: completeGame,
     onAvatarUpload: handleAvatarUpload, onAvatarRemove: handleAvatarRemove,
     largeText, setLargeText: updateLargeText, onSaveName: saveProfileName,
+    notifications, onMarkNotification: markNotification, onDismissNotification: removeNotification,
+    onRespondInvitation: respondInvitation, onSendMessage: sendMessage,
   };
   const theme = pathname.split('/')[1] || (signedIn ? 'home' : 'welcome');
   const showAuthCallback = isVerificationCallback || authCallback;
@@ -354,10 +410,11 @@ export default function App() {
           <Route path="/auth" element={signedIn && !showAuthCallback && authMode !== 'update-password' ? <Navigate to="/" replace /> : <Auth authCallback={authCallback} onAuthenticate={authenticate} onResetPassword={resetPassword} onUpdatePassword={updatePassword} supabaseConfigured={supabaseConfigured} />} />
           <Route path="/setup" element={signedIn ? <ProfileSetup {...pageData} /> : <Navigate to="/" replace />} />
           <Route path="*" element={signedIn ? (
-            <Shell onLogout={leaveClover}>
+            <Shell onLogout={leaveClover} {...pageData}>
               <Routes>
                 <Route path="/" element={<Home {...pageData} />} />
                 <Route path="/diary" element={<Diary {...pageData} />} />
+                <Route path="/groups/:circleId/diary" element={<SharedDiary {...pageData} />} />
                 <Route path="/groups/:circleId/diary/:memberId" element={<SharedDiary {...pageData} />} />
                 <Route path="/highlights" element={<Highlights entries={entries} />} />
                 <Route path="/groups" element={<Groups {...pageData} />} />

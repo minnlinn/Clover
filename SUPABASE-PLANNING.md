@@ -1,6 +1,6 @@
 # Supabase data plan
 
-Supabase Auth is now wired into the React frontend. The data tables below remain a future step because they require migrations, RLS policies and consent decisions before the local prototype data can be moved to the cloud.
+Supabase Auth and the first database-backed implementation are now wired into the React frontend. The complete version-controlled schema, RLS policies and private storage policies live in `supabase/migrations/202612040001_clover_backend.sql`.
 
 ## Tables
 
@@ -29,4 +29,4 @@ Enable RLS on every table. Policies must derive the requester from `auth.uid()`â
 
 ## Migration path
 
-Keep the current React state interfaces (`entries`, `appointments`, `profile`) and replace their localStorage initialisation with repository functions in `src/services/`. Introduce Supabase only after schema migrations, RLS tests, consent flows, deletion/export handling and a threat review are complete.
+The current React state interfaces (`entries`, `appointments`, `profile`) are loaded and saved through repository functions in `src/services/supabaseData.js`. Before expanding the backend, review the migration and add automated RLS tests for the production project.

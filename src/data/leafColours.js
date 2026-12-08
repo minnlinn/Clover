@@ -1,4 +1,4 @@
-import { colors as previousColours } from './mockData';
+const previousColours = ['#f49ab5', '#7ca8ed', '#a58bdf', '#f6a56b', '#f5cd57', '#ed817c'];
 
 export const leafPalette = [
   { value: '#e098ac', label: 'Sea Pink', text: '#441910' },

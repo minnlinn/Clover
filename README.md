@@ -1,35 +1,43 @@
 # Clover
 
-**Every Leaf Has a Story.** A React frontend for a personal and shared life journal.
+**Every Leaf Has a Story.** A React application for a personal and shared life journal, backed by Supabase.
 
 ## Run it
 
 1. Install [Node.js LTS](https://nodejs.org/).
-2. Copy `.env.example` to `.env.local` and add the Supabase project URL and public key. The app also accepts `VITE_SUPABASE_PUBLISHABLE_KEY` in place of `VITE_SUPABASE_ANON_KEY`.
+2. Copy `.env.example` to `.env.local` and add the Supabase project URL and publishable key.
 3. In the project folder, run `npm install`.
 4. Run `npm run dev` and open the local address Vite prints (normally `http://localhost:5173`).
 5. For a production check, run `npm run build`.
 
 ## What is included
 
-- Responsive onboarding, Supabase email/password sign-in and personalised leaf colour setup.
+- Responsive onboarding, Supabase email/password sign-in, email verification, password reset and personalised leaf colour setup.
 - Dashboard with connected Clover member leaves and groups.
 - Editable local diary with filtering and private/shared labels.
 - Photo preview, microphone recording/playback (where browser permissions allow), and local draft saving.
 - Editable calendar appointments and a large-text family care view.
 - Clearly labelled Moments-to-Actions demonstration suggestions; it does **not** use AI.
-- Settings, mock group creation, validation, empty states and browser `localStorage` persistence.
+- Settings, private profile photos, real circle invitations, validation and database-backed empty states.
+- Shared diary composition with private/circle visibility, persistent notifications, invitation codes and realtime circle chat (after the incremental migration).
 
 ## Important prototype boundaries
 
-When the Supabase environment variables are present, authentication is handled by Supabase Auth. The journal, groups, photos, recordings and care data still use browser `localStorage` until the database schema, storage policies and RLS described in `SUPABASE-PLANNING.md` are implemented. Without the variables, the existing local demo sign-in remains available.
+The app requires Supabase at runtime. Diary entries, private media, profiles, circles, invitations, appointments, reminders, care check-ins, location snapshots and game progress are stored through the schema in `supabase/migrations/202612040001_clover_backend.sql`. The app never uses a service-role key.
 
-## Upload to GitHub (`minnlinn/clover-app`)
+## Supabase setup
 
-1. Extract the provided ZIP, then sign in at [GitHub](https://github.com/).
-2. Choose **New repository**, name it `clover-app`, choose visibility, and do **not** add a README (this project already has one).
-3. On the new repository page, choose **uploading an existing file**, drag the *contents* of the extracted `clover-app` folder, then commit the upload.
-4. Or from VS Code’s integrated terminal: run `git init`, `git add .`, `git commit -m "Initial Clover frontend"`, add the remote GitHub shows, and run `git push -u origin main`.
+1. Open the Supabase dashboard for the project and choose **SQL Editor → New query**.
+2. Copy the complete migration file at `supabase/migrations/202612040001_clover_backend.sql` into the editor and choose **Run**.
+3. Open **Authentication → URL Configuration**. Set **Site URL** to `https://clover-one-self.vercel.app` and add `https://clover-one-self.vercel.app/auth` to **Redirect URLs**. Keep `http://localhost:5173/auth` as an additional redirect while developing locally.
+4. In **Authentication → Providers → Email**, enable email sign-ups and email confirmations if you want verification before first login.
+5. In Vercel, keep `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` set for Preview and Production, then redeploy.
+
+Circle invitations create secure, expiring links and email-bound codes. Existing users receive an in-app invitation notification; new users can continue the invitation through sign-up and email verification.
+
+## GitHub repository (`minnlinn/Clover`)
+
+The canonical repository is [minnlinn/Clover](https://github.com/minnlinn/Clover). Keep backend work on a review branch and open a pull request into `main` after testing.
 
 ## VS Code and future Codex work
 

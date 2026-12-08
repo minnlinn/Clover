@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Clock, Edit3, Plus, Trash2 } from 'lucide-react';
 import { getMonthWeeks, localDateKey } from '../data/dates';
-import { demoPeople, personKey } from '../data/circle';
+import { personKey } from '../data/circle';
 
 const weekdays = [
   ['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'],
@@ -82,12 +82,13 @@ function CalendarSheet({ selected, today, counts, onSelect }) {
   );
 }
 
-function AppointmentForm({ appointment, date, self, members, onSave, onCancel }) {
+function AppointmentForm({ appointment, date, self, members, circles, onSave, onCancel }) {
   const [draft, setDraft] = useState({
     ...appointment,
     date: appointment.date || date,
     forName: appointment.forName ?? '',
   });
+  const [error, setError] = useState('');
   const others = [...new Map([...members, appointment.forName].filter(Boolean)
     .filter(name => personKey(name) !== personKey(self)).map(name => [personKey(name), name])).values()];
 
@@ -96,10 +97,13 @@ function AppointmentForm({ appointment, date, self, members, onSave, onCancel })
     setDraft(current => ({ ...current, [name]: value }));
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const title = draft.title.trim();
-    if (title) onSave({ ...draft, title });
+    if (!title) return;
+    setError('');
+    try { await onSave({ ...draft, title }); }
+    catch (saveError) { setError(saveError.message || 'Could not save this appointment.'); }
   }
 
   return (
@@ -115,6 +119,12 @@ function AppointmentForm({ appointment, date, self, members, onSave, onCancel })
       </label>
       <label>With whom or where<input name="with" value={draft.with ?? ''} onChange={change} /></label>
       <label>Appointment location<input name="location" value={draft.location ?? ''} onChange={change} /></label>
+      {circles.length > 0 && <label>Share with circle
+        <select name="circleId" value={draft.circleId ?? ''} onChange={change}>
+          <option value="">Private appointment</option>
+          {circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}
+        </select>
+      </label>}
       <div className="appointment-fields">
         <label>Date<input type="date" name="date" value={draft.date} onChange={change} required /></label>
         <label>Time<input type="time" name="time" value={draft.time ?? ''} onChange={change} /></label>
@@ -130,6 +140,7 @@ function AppointmentForm({ appointment, date, self, members, onSave, onCancel })
         <button type="button" onClick={onCancel}>Cancel</button>
         <button className="primary" type="submit" disabled={!draft.title.trim()}>Save appointment</button>
       </div>
+      {error && <p className="notice" role="alert">{error}</p>}
     </form>
   );
 }
@@ -166,17 +177,19 @@ function DayAgenda({ selected, appointments, onEdit, onRemove }) {
   );
 }
 
-export default function Calendar({ appointments, setAppointments, profile, circleMembers = [] }) {
+export default function Calendar({ appointments, profile, circleMembers = [], circles = [], onSaveAppointment, onDeleteAppointment }) {
   const [params] = useSearchParams();
   const member = params.get('member')?.trim();
   const today = new Date();
   const [selected, setSelected] = useState(today);
   const [draft, setDraft] = useState(null);
+  const [error, setError] = useState('');
   const selectedKey = localDateKey(selected);
   const todayKey = localDateKey(today);
   const name = profile.name.trim() || 'Me';
-  const members = [...(circleMembers.length ? circleMembers : demoPeople), member].filter(Boolean);
-  const self = demoPeople.find(member => personKey(member) === personKey(name)) ?? name;
+  const memberNames = circleMembers.map(item => item.name);
+  const members = [...memberNames, member].filter(Boolean);
+  const self = name;
 
   const sorted = appointments.filter(appointment => !member || personKey(appointment.forName) === personKey(member)).sort((a, b) =>
     `${a.date ?? ''} ${a.time ?? ''}`.localeCompare(`${b.date ?? ''} ${b.time ?? ''}`)
@@ -189,24 +202,21 @@ export default function Calendar({ appointments, setAppointments, profile, circl
 
   function addAppointment() {
     const forName = personKey(member) === personKey(self) ? self : member || self;
-    setDraft({ title: '', forName, date: selectedKey, time: '10:00', with: '', location: '', reminder: '1 day before' });
+    setDraft({ title: '', forName, circleId: '', date: selectedKey, time: '10:00', with: '', location: '', reminder: '1 day before' });
   }
 
-  function saveAppointment(appointment) {
-    if (appointment.id == null) {
-      const created = { ...appointment, id: Date.now(), addedBy: self };
-      setAppointments(current => [...current, created]);
-    } else {
-      setAppointments(current => current.map(item => item.id === appointment.id ? appointment : item));
-    }
+  async function saveAppointment(appointment) {
+    await onSaveAppointment({ ...appointment, addedBy: self });
     setSelected(appointmentDate(appointment.date) || selected);
     setDraft(null);
   }
 
-  function removeAppointment(appointment) {
+  async function removeAppointment(appointment) {
     if (window.confirm(`Delete ${appointment.title}?`)) {
-      setAppointments(current => current.filter(item => item.id !== appointment.id));
-      setDraft(current => current?.id === appointment.id ? null : current);
+      try {
+        await onDeleteAppointment(appointment.id);
+        setDraft(current => current?.id === appointment.id ? null : current);
+      } catch (removeError) { setError(removeError.message || 'Could not delete this appointment.'); }
     }
   }
 
@@ -219,8 +229,9 @@ export default function Calendar({ appointments, setAppointments, profile, circl
         </button>
       </header>
       {member && <p className="card"><strong>Appointments for {member}</strong> · <Link className="text-btn" to="/calendar">Show all</Link></p>}
+      {error && <p className="card notice" role="alert">{error}</p>}
       {draft && (
-        <AppointmentForm key={draft.id ?? 'new'} appointment={draft} date={selectedKey} self={self} members={members}
+        <AppointmentForm key={draft.id ?? 'new'} appointment={draft} date={selectedKey} self={self} members={members} circles={circles}
           onCancel={() => setDraft(null)} onSave={saveAppointment} />
       )}
       <div className="calendar-layout">

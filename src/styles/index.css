@@ -1054,15 +1054,33 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 
 .flowerpot-card {
   display: block;
-  padding: .75rem;
+  padding: 1.15rem 1rem 1.25rem;
   overflow: hidden;
-  background: color-mix(in srgb, var(--paper-wash) 72%, var(--surface-solid));
+  background: color-mix(in srgb, var(--pink-wash) 72%, var(--paper-wash));
 }
 
 .flowerpot {
-  width: min(100%, 18rem);
+  width: min(100%, 20rem);
   margin: 0 auto;
   text-align: center;
+}
+
+.flowerpot-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  margin-bottom: .15rem;
+  color: var(--rum-raisin);
+  font-family: var(--heading-font);
+  font-size: 1.45rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.flowerpot-heading strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .flowerpot-plant {
@@ -1070,7 +1088,6 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
   height: 15rem;
   margin: 0 auto;
   overflow: hidden;
-  border-radius: 16px;
 }
 
 .flowerpot-art {
@@ -1080,6 +1097,8 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
   height: 100%;
   object-fit: cover;
   object-position: center 63%;
+  mix-blend-mode: multiply;
+  opacity: .95;
 }
 
 .flowerpot-leaf {
@@ -1087,8 +1106,8 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 3.6rem;
-  height: 3.6rem;
+  width: 4rem;
+  height: 3.5rem;
   padding: 0;
   border-radius: 50%;
   background: transparent;
@@ -1098,7 +1117,9 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 .flowerpot-leaf:hover,
 .flowerpot-leaf:focus-visible {
   z-index: 4;
-  background: var(--paper-wash);
+  outline: 2px solid color-mix(in srgb, var(--member-tone) 54%, #fff);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--member-tone) 12%, transparent);
 }
 
 .flowerpot-leaf::after {
@@ -1121,59 +1142,32 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 .flowerpot-leaf:hover::after,
 .flowerpot-leaf:focus-visible::after { display: block; }
 
-.flowerpot-leaf-shape {
-  position: absolute;
-  width: 2.55rem;
-  height: 2.55rem;
-  border: 2px solid color-mix(in srgb, var(--member-tone) 72%, #fff);
-  background: color-mix(in srgb, var(--member-tone) 88%, #fff);
-  clip-path: polygon(50% 100%, 4% 38%, 4% 18%, 18% 4%, 36% 4%, 50% 19%, 64% 4%, 82% 4%, 96% 18%, 96% 38%);
-  filter: drop-shadow(0 .2rem .15rem rgba(68, 25, 16, .2));
-  transform: rotate(var(--leaf-angle));
-  transition: transform .18s ease;
-}
-
-.flowerpot-leaf:hover .flowerpot-leaf-shape,
-.flowerpot-leaf:focus-visible .flowerpot-leaf-shape { transform: rotate(var(--leaf-angle)) scale(1.12); }
-
 .flowerpot-leaf-initial {
   position: relative;
   z-index: 1;
-  margin-top: .1rem;
+  margin-top: 0;
   color: var(--member-text, #441910);
-  font-size: .75rem;
-  font-weight: 800;
-}
-
-.flowerpot-vessel {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  bottom: .45rem;
-  width: 58%;
-  transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  gap: .35rem;
-  min-height: 4.25rem;
-  padding: .35rem .2rem;
-  color: var(--rum-raisin);
-}
-
-.flowerpot-vessel strong {
-  max-width: 100%;
-  overflow-wrap: anywhere;
   font-family: var(--heading-font);
-  font-size: 1.05rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(68, 25, 16, .2);
+}
+
+.flowerpot-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: .15rem;
 }
 
 .flowerpot-open {
-  padding: .35rem .65rem;
+  min-width: min(100%, 14rem);
+  padding: .7rem 1rem;
   border: 1px solid rgba(104, 0, 44, .18);
-  border-radius: 9px;
+  border-radius: 999px;
   color: #fff;
   background: var(--beet-red);
-  font-size: .76rem;
+  box-shadow: 0 6px 14px rgba(104, 0, 44, .12);
+  font-size: .88rem;
   font-weight: 700;
 }
 
@@ -1327,9 +1321,9 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 }
 
 @media (max-width: 600px) {
-  .flowerpot-card { padding: .6rem; }
-  .flowerpot { width: min(100%, 16rem); }
-  .flowerpot-plant { height: 12rem; }
+  .flowerpot-card { padding: .85rem .65rem 1rem; }
+  .flowerpot { width: min(100%, 18rem); }
+  .flowerpot-plant { height: 13rem; }
   .chat-panel {
     inset: 0;
     width: 100%;

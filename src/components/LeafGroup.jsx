@@ -39,21 +39,22 @@ export default function LeafGroup({ members = [], interactive = false, onMemberS
 }
 
 const flowerPositions = [
-  [42, 29, -28], [56, 29, 28], [41, 40, -48], [57, 40, 48],
-  [33, 48, -65], [65, 48, 65], [25, 54, -78], [73, 54, 78],
+  [42, 29], [56, 29], [41, 40], [57, 40],
+  [33, 48], [65, 48], [25, 54], [73, 54],
 ];
 
 export function Flowerpot({ circle, onMemberSelect, onOpen }) {
   return <div className="flowerpot" aria-label={`${circle.name} Clover with ${circle.members.length} member${circle.members.length === 1 ? '' : 's'}`}>
+    <div className="flowerpot-heading"><strong>{circle.name}</strong></div>
     <div className="flowerpot-plant" aria-label="Clover members">
       <img className="flowerpot-art" src={cloverPotMembers} alt="" aria-hidden="true" />
       {circle.members.map((member, index) => {
-        const [left, top, angle] = flowerPositions[index % flowerPositions.length];
+        const [left, top] = flowerPositions[index % flowerPositions.length];
         const tone = leafColour(member.color);
         const [initial = ''] = Array.from(member.name?.trim() || '');
-        return <button className="flowerpot-leaf" key={member.id || `${member.name}-${index}`} type="button" title={member.name} aria-label={`Open ${member.name}'s shared diary`} style={{ left: `${left}%`, top: `${top}%`, '--member-tone': tone.value, '--member-text': tone.text, '--leaf-angle': `${angle}deg` }} onClick={() => onMemberSelect?.(member)}><span className="flowerpot-leaf-shape" aria-hidden="true" /><span className="flowerpot-leaf-initial" aria-hidden="true">{initial.toUpperCase()}</span></button>;
+        return <button className="flowerpot-leaf" key={member.id || `${member.name}-${index}`} type="button" title={member.name} aria-label={`Open ${member.name}'s shared diary`} style={{ left: `${left}%`, top: `${top}%`, '--member-tone': tone.value, '--member-text': tone.text }} onClick={() => onMemberSelect?.(member)}><span className="flowerpot-leaf-initial" aria-hidden="true">{initial.toUpperCase()}</span></button>;
       })}
-      <div className="flowerpot-vessel"><strong>{circle.name}</strong><button className="flowerpot-open" type="button" onClick={() => onOpen?.(circle)}>Open shared diary</button></div>
     </div>
+    <div className="flowerpot-actions"><button className="flowerpot-open" type="button" onClick={() => onOpen?.(circle)}>Open shared diary</button></div>
   </div>;
 }

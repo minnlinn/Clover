@@ -1,4 +1,5 @@
 import { leafColour } from '../data/leafColours';
+import cloverPotMembers from '../assets/clover-pot-members.png';
 
 export function MemberLeaf({ name, color, angle = 0, showInitial = true, className = '' }) {
   const tone = leafColour(color);
@@ -38,20 +39,21 @@ export default function LeafGroup({ members = [], interactive = false, onMemberS
 }
 
 const flowerPositions = [
-  [50, 19], [29, 34], [71, 34], [39, 51], [61, 51], [20, 20], [80, 20], [50, 42],
+  [42, 29, -28], [56, 29, 28], [41, 40, -48], [57, 40, 48],
+  [33, 48, -65], [65, 48, 65], [25, 54, -78], [73, 54, 78],
 ];
 
 export function Flowerpot({ circle, onMemberSelect, onOpen }) {
   return <div className="flowerpot" aria-label={`${circle.name} Clover with ${circle.members.length} member${circle.members.length === 1 ? '' : 's'}`}>
     <div className="flowerpot-plant" aria-label="Clover members">
-      <span className="flowerpot-stem" aria-hidden="true" />
+      <img className="flowerpot-art" src={cloverPotMembers} alt="" aria-hidden="true" />
       {circle.members.map((member, index) => {
-        const [left, top] = flowerPositions[index % flowerPositions.length];
+        const [left, top, angle] = flowerPositions[index % flowerPositions.length];
         const tone = leafColour(member.color);
         const [initial = ''] = Array.from(member.name?.trim() || '');
-        return <button className="flowerpot-leaf" key={member.id || `${member.name}-${index}`} type="button" title={member.name} aria-label={`Open ${member.name}'s shared diary`} style={{ left: `${left}%`, top: `${top}%`, '--member-tone': tone.value }} onClick={() => onMemberSelect?.(member)}><span className="flowerpot-leaf-shape" aria-hidden="true" /><span className="flowerpot-leaf-initial" aria-hidden="true">{initial.toUpperCase()}</span></button>;
+        return <button className="flowerpot-leaf" key={member.id || `${member.name}-${index}`} type="button" title={member.name} aria-label={`Open ${member.name}'s shared diary`} style={{ left: `${left}%`, top: `${top}%`, '--member-tone': tone.value, '--member-text': tone.text, '--leaf-angle': `${angle}deg` }} onClick={() => onMemberSelect?.(member)}><span className="flowerpot-leaf-shape" aria-hidden="true" /><span className="flowerpot-leaf-initial" aria-hidden="true">{initial.toUpperCase()}</span></button>;
       })}
+      <div className="flowerpot-vessel"><strong>{circle.name}</strong><button className="flowerpot-open" type="button" onClick={() => onOpen?.(circle)}>Open shared diary</button></div>
     </div>
-    <div className="flowerpot-vessel"><span className="flowerpot-rim" aria-hidden="true" /><strong>{circle.name}</strong><button className="flowerpot-open" type="button" onClick={() => onOpen?.(circle)}>Open shared diary</button></div>
   </div>;
 }

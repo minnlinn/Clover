@@ -1067,33 +1067,20 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 
 .flowerpot-plant {
   position: relative;
-  height: 10.6rem;
-  margin: 0 auto -.5rem;
+  height: 15rem;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 16px;
 }
 
-.flowerpot-stem {
+.flowerpot-art {
   position: absolute;
-  left: 50%;
-  top: 24%;
-  width: .35rem;
-  height: 70%;
-  border-radius: 99px;
-  background: #7b9b65;
-  transform: translateX(-50%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 63%;
 }
-
-.flowerpot-stem::before,
-.flowerpot-stem::after {
-  content: '';
-  position: absolute;
-  width: 2.6rem;
-  height: .25rem;
-  border-radius: 99px;
-  background: #7b9b65;
-}
-
-.flowerpot-stem::before { top: 35%; right: .05rem; transform: rotate(28deg); transform-origin: right; }
-.flowerpot-stem::after { top: 56%; left: .05rem; transform: rotate(-28deg); transform-origin: left; }
 
 .flowerpot-leaf {
   position: absolute;
@@ -1136,49 +1123,41 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 
 .flowerpot-leaf-shape {
   position: absolute;
-  width: 2.45rem;
-  height: 2.45rem;
-  background: var(--member-tone);
+  width: 2.55rem;
+  height: 2.55rem;
+  border: 2px solid color-mix(in srgb, var(--member-tone) 72%, #fff);
+  background: color-mix(in srgb, var(--member-tone) 88%, #fff);
   clip-path: polygon(50% 100%, 4% 38%, 4% 18%, 18% 4%, 36% 4%, 50% 19%, 64% 4%, 82% 4%, 96% 18%, 96% 38%);
-  filter: drop-shadow(0 .2rem .15rem rgba(68, 25, 16, .16));
+  filter: drop-shadow(0 .2rem .15rem rgba(68, 25, 16, .2));
+  transform: rotate(var(--leaf-angle));
   transition: transform .18s ease;
 }
 
 .flowerpot-leaf:hover .flowerpot-leaf-shape,
-.flowerpot-leaf:focus-visible .flowerpot-leaf-shape { transform: scale(1.12); }
+.flowerpot-leaf:focus-visible .flowerpot-leaf-shape { transform: rotate(var(--leaf-angle)) scale(1.12); }
 
 .flowerpot-leaf-initial {
   position: relative;
   z-index: 1;
   margin-top: .1rem;
-  color: #fff;
+  color: var(--member-text, #441910);
   font-size: .75rem;
   font-weight: 800;
-  text-shadow: 0 1px 2px rgba(68, 25, 16, .22);
 }
 
 .flowerpot-vessel {
-  position: relative;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: .45rem;
+  width: 58%;
+  transform: translateX(-50%);
   display: grid;
   justify-items: center;
   gap: .35rem;
-  min-height: 5.2rem;
-  padding: 1.2rem .8rem .8rem;
-  border-radius: 12px 12px 25px 25px;
+  min-height: 4.25rem;
+  padding: .35rem .2rem;
   color: var(--rum-raisin);
-  background: linear-gradient(160deg, #e49a86, #c7746c);
-  box-shadow: inset 0 .25rem 0 rgba(255, 255, 255, .25), 0 .35rem .6rem rgba(68, 25, 16, .15);
-  clip-path: polygon(5% 0, 95% 0, 86% 100%, 14% 100%);
-}
-
-.flowerpot-rim {
-  position: absolute;
-  left: 5%;
-  right: 5%;
-  top: -.2rem;
-  height: .7rem;
-  border-radius: 99px;
-  background: #ae5d5e;
 }
 
 .flowerpot-vessel strong {
@@ -1350,7 +1329,7 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
 @media (max-width: 600px) {
   .flowerpot-card { padding: .6rem; }
   .flowerpot { width: min(100%, 16rem); }
-  .flowerpot-plant { height: 9.5rem; }
+  .flowerpot-plant { height: 12rem; }
   .chat-panel {
     inset: 0;
     width: 100%;

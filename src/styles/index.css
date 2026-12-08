@@ -844,6 +844,187 @@ button,input,textarea,select{font:inherit}button{border:0;cursor:pointer;color:i
   }
 }
 
+/* Account controls and compact Settings feedback. */
+.app-header {
+  z-index: 30;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.profile-account-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .25rem .45rem;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--rum-raisin);
+  font-weight: 700;
+}
+
+.profile-account-toggle:hover,
+.profile-account-toggle[aria-expanded='true'] {
+  background: var(--pink-wash);
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border: 2px solid var(--beet-red);
+  border-radius: 50%;
+  color: var(--beet-red);
+  background: var(--blue-wash);
+  font-size: .75rem;
+  font-weight: 800;
+}
+
+.account-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-avatar-large {
+  flex-basis: 2.8rem;
+  width: 2.8rem;
+  height: 2.8rem;
+}
+
+.account-name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-profile-icon {
+  flex: none;
+  color: var(--beet-red);
+}
+
+.account-menu {
+  right: 0;
+  left: auto;
+  width: min(20rem, calc(100vw - 2rem));
+  overflow: hidden;
+}
+
+.account-summary {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .7rem;
+  border-bottom: 1px solid var(--edge);
+}
+
+.account-summary > span:last-child {
+  min-width: 0;
+}
+
+.account-summary b,
+.account-summary small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.account-summary small {
+  color: var(--muted-ink);
+  font-size: .78rem;
+}
+
+.account-switch-note {
+  margin: .55rem .7rem .2rem;
+  font-size: .75rem;
+}
+
+.notification-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin-top: .45rem;
+  color: var(--muted-ink);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.notification-result svg {
+  color: #2f7a4a;
+}
+
+.notification-result .text-btn {
+  margin-left: .15rem;
+}
+
+.settings-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .6rem;
+}
+
+.settings-label-row p {
+  margin-bottom: 0;
+}
+
+.settings-label-row small,
+.settings-feedback.saved {
+  color: #2f7a4a;
+  font-weight: 700;
+}
+
+.setting-helper {
+  margin: .35rem 0 .8rem;
+  font-size: .82rem;
+}
+
+.settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 44px;
+  color: var(--beet-red);
+  font-weight: 700;
+  text-decoration: none;
+  text-align: right;
+}
+
+.settings-feedback {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: .85rem;
+}
+
+.settings-feedback.error {
+  color: var(--beet-red);
+}
+
+@media (max-width: 600px) {
+  .account-name {
+    display: none;
+  }
+
+  .profile-account-toggle {
+    padding-inline: .2rem;
+  }
+
+  .account-menu {
+    right: -.35rem;
+  }
+}
+
 .profile-preview{margin:1rem 0;display:flex;align-items:center;justify-content:center;gap:.7rem;font-family:var(--heading-font);font-size:1.2rem}html.large-text{font-size:18px}
 
 /* Shared Clovers layout and botanical circle cards. */

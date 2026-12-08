@@ -653,6 +653,73 @@
   outline-offset: 2px;
 }
 
+.suggestion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 12rem;
+}
+
+.suggestion-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100%;
+}
+
+.suggestion-copy p {
+  margin-bottom: 0;
+}
+
+.suggestion-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .6rem;
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.suggestion-actions button {
+  min-height: 44px;
+  padding: .65rem .9rem;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+
+.suggestion-actions button:first-child {
+  border: 1px solid var(--control-edge);
+  color: var(--beet-red);
+  background: var(--neutral-wash);
+  font-weight: 700;
+}
+
+.suggestion-actions .primary {
+  border: 1px solid var(--beet-red);
+}
+
+.suggestion-status {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+@media (max-width: 480px) {
+  .suggestion {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .7rem;
+    min-height: 11rem;
+  }
+
+  .suggestion-actions {
+    gap: .45rem;
+  }
+
+  .suggestion-actions button {
+    flex: 1 1 0;
+    padding-inline: .65rem;
+  }
+}
+
 @media (min-width: 900px) {
   .calendar-layout {
     grid-template-columns: minmax(0, 1.7fr) minmax(17rem, 1fr);
